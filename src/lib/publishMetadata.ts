@@ -233,7 +233,7 @@ export function buildPublishMetadata(input: PublishInput): PublishMetadata {
 
   const head = [
     `${surah} (${input.surahNameArabic}) · Ayah ${input.ayahEnd > input.ayahStart ? `${input.ayahStart}-${input.ayahEnd}` : input.ayahStart}`,
-    reciter ? `Recited by ${reciter}` : ''
+    reciter ? `Reciter: ${reciter}` : ''
   ].filter(Boolean).join('\n');
 
   const tail = `${credits.join('\n')}\n\n${hashtags.join(' ')}`;

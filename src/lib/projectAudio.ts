@@ -33,6 +33,8 @@ import { idbPut, idbGet, idbDelete } from './idb';
 export interface TrimWindow {
   start: number;
   end: number;
+  /** Stretches cut from its middle, on the original's clock (`recordingWindow.ts`). */
+  cuts?: { start: number; end: number }[];
 }
 
 /**

@@ -1023,6 +1023,9 @@ export const en = {
     unavailable: 'Load a passage or upload a recording to edit its audio.',
     cutWithAudio: 'Delete with its audio',
     cutWithAudioTitle: 'Delete this caption and cut its stretch of the recording',
+    cutLongReading: 'The recording is still being read. Try again in a moment.',
+    cutLongWorking: 'Cutting it out of the recording. This takes about half a minute on a recording this long.',
+    cutLongDone: (kept: string) => `Deleted with its audio: the recording is now ${kept}.`,
   },
 
   trim: {

@@ -10,7 +10,9 @@
  * draws there.
  *
  * The defaults are a cut and no word effect, which is one caption at a time,
- * fully drawn: exactly what every project drew before this existed.
+ * fully drawn: exactly what every project drew before this existed, and what
+ * one saved then still draws. A new clip or match is given a moving caption
+ * change instead (`motionForNewMatch`).
  */
 
 export const CAPTION_TRANSITIONS = ['cut', 'crossfade', 'fadeThrough', 'slide', 'zoom', 'focus'] as const;
@@ -32,7 +34,7 @@ export const DEFAULT_CAPTION_TRANSITION: CaptionTransition = 'cut';
 export const DEFAULT_WORD_EFFECT: WordEffect = 'none';
 export const DEFAULT_MOTION_SPEED: MotionSpeed = 'normal';
 
-/** What a new clip starts with: no motion. Not carried by presets or from one clip to the next. */
+/** No motion: what a saved project without its own reads as. A new clip is given a moving caption change on top (`motionForNewMatch`); presets carry none. */
 export const MOTION_DEFAULTS = {
   captionTransition: DEFAULT_CAPTION_TRANSITION,
   wordEffect: DEFAULT_WORD_EFFECT,

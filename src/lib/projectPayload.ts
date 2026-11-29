@@ -66,6 +66,32 @@ export function timelinePassage(
   return { surahNumber: parsed[0][0], start: Math.min(...ayahs), end: Math.max(...ayahs) };
 }
 
+/** The one surah a map's captions are from, or undefined for none or several. */
+export const surahOfMap = (map: { verseKey?: string }[]) => {
+  const surahs = new Set(map.map(verse => Number((verse.verseKey || '').split(':')[0])).filter(Number.isFinite));
+  return surahs.size === 1 ? [...surahs][0] : undefined;
+};
+
+/**
+ * What a project is named by: `timelinePassage`, and where the timeline holds
+ * several surahs -- a night prayer's recording -- the first one heard, with
+ * its lowest to highest ayah. A recording detected as Al-Fatihah kept that
+ * name after the Fatihah was trimmed off it, because two surahs left on the
+ * timeline fell back to the request.
+ */
+export function namedPassage(
+  verses: { verseKey?: string; startTime?: number }[], requested: { surahNumber: number; start: number; end: number }
+): { surahNumber: number; start: number; end: number } {
+  const passage = timelinePassage(verses, requested);
+  if (passage !== requested) return passage;
+  const first = [...verses]
+    .filter(verse => /^\d+:\d+$/.test(verse.verseKey || ''))
+    .sort((a, b) => (a.startTime ?? 0) - (b.startTime ?? 0))[0];
+  if (!first) return requested;
+  const surah = (first.verseKey || '').split(':')[0];
+  return timelinePassage(verses.filter(verse => (verse.verseKey || '').split(':')[0] === surah), requested);
+}
+
 export function buildProjectPayload(input: ProjectPayloadInput): Record<string, unknown> {
   const { config } = input;
   // Config first, named fields after: a styling knob must never be able to

@@ -28,7 +28,7 @@ export const projects = pgTable('projects', {
    */
   audioFileName: text('audio_file_name').default(''),
   audioKey: text('audio_key').default(''),
-  trimWindow: jsonb('trim_window').$type<{ start: number; end: number } | null>(),
+  trimWindow: jsonb('trim_window').$type<{ start: number; end: number; cuts?: { start: number; end: number }[] } | null>(),
   /**
    * The clips cut from an upload, each a window on its recording's clock with
    * whatever look it has of its own (`recordingClips.ts`). The project's own

@@ -39,6 +39,33 @@ export function longCutWindow(start: number, end: number, duration: number): { s
   return { start: from, end: to };
 }
 
+/** More stretches than any recording's cuts make; a bound on what one request asks of the server. */
+export const MAX_KEPT_STRETCHES = 401;
+
+/**
+ * The stretches to keep of a recording of `duration`, as a request sends them
+ * (JSON): in order, apart, inside it; null when they are not. No cap on how
+ * long they come to -- the result is read by the server again, as a long upload is.
+ */
+export function keptStretchesFrom(raw: unknown, duration: number): { start: number; end: number }[] | null {
+  let list: unknown;
+  try {
+    list = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(list) || !list.length || list.length > MAX_KEPT_STRETCHES) return null;
+  const stretches: { start: number; end: number }[] = [];
+  for (const item of list) {
+    const start = Number((item as { start?: unknown })?.start);
+    const end = Number((item as { end?: unknown })?.end);
+    const after = stretches.length ? stretches[stretches.length - 1].end : 0;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < after || end - start < 0.05 || end > duration + 0.05) return null;
+    stretches.push({ start, end: Math.min(end, duration) });
+  }
+  return stretches;
+}
+
 /**
  * Peaks as the server reads them: the loudest sample in every 20 ms, 0-255.
  * Fed the decoded samples in whatever pieces they arrive, so a two-hour

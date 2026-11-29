@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildProjectPayload, formatStoredDuration, projectTitle, timelinePassage } from './projectPayload';
+import { buildProjectPayload, formatStoredDuration, namedPassage, projectTitle, timelinePassage } from './projectPayload';
 import type { VerseData } from './quranData';
 
 const verses: VerseData[] = [
@@ -124,5 +124,22 @@ describe('timelinePassage', () => {
   it('keeps the request where the timeline has no ayah, or ayahs of two surahs', () => {
     expect(timelinePassage([{ verseKey: 'basmala' }], asked)).toBe(asked);
     expect(timelinePassage([{ verseKey: '2:286' }, { verseKey: '3:1' }], asked)).toBe(asked);
+  });
+});
+
+describe('namedPassage', () => {
+  const asked = { surahNumber: 1, start: 1, end: 7 };
+
+  it('names a recording of several surahs by the first one heard, once the Fatihah it opened with is trimmed off', () => {
+    // The bug this pins: An-Nisa 4:148 onwards, then Al-Ma'idah, still saved as "Al-Fatihah (1:1-7)".
+    const left = [
+      { verseKey: '5:1', startTime: 772 }, { verseKey: '4:148', startTime: 0 }, { verseKey: '4:176', startTime: 731 },
+    ];
+    expect(namedPassage(left, asked)).toEqual({ surahNumber: 4, start: 148, end: 176 });
+  });
+
+  it('is the timeline\'s one surah where it holds one, and the request where it holds none', () => {
+    expect(namedPassage([{ verseKey: '4:150' }, { verseKey: '4:152' }], asked)).toEqual({ surahNumber: 4, start: 150, end: 152 });
+    expect(namedPassage([{ verseKey: 'basmala' }], asked)).toBe(asked);
   });
 });

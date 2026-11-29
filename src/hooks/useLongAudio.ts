@@ -66,6 +66,26 @@ export async function cutLongStretch(
   return res.blob();
 }
 
+/** The stretches of a long recording kept and joined by the server (`op=keep`): one cut from its middle, or it made again. */
+export async function keepLongStretches(
+  file: File, long: Pick<LongAudio, 'id' | 'duration'>, stretches: { start: number; end: number }[], format: 'mp3' | 'wav' = 'mp3'
+): Promise<Blob> {
+  const send = (withFile: boolean) => {
+    const form = new FormData();
+    form.append('op', 'keep');
+    if (withFile) form.append('source', file);
+    else form.append('sourceId', long.id);
+    form.append('stretches', JSON.stringify(stretches));
+    form.append('duration', String(long.duration));
+    if (format === 'wav') form.append('format', 'wav');
+    return postLong(form);
+  };
+  let res = await send(false);
+  if (res.status === 404) res = await send(true);
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'cut failed');
+  return res.blob();
+}
+
 /** [start, end] of a long recording, cut by the server, as the file a trim keeps. */
 export async function cutLong(file: File, long: Pick<LongAudio, 'id' | 'duration'>, start: number, end: number): Promise<TrimResult> {
   const blob = await cutLongStretch(file, long, start, end);

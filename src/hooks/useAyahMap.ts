@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { postClipMatch } from '@/lib/clipMatch';
-import { holdAcrossJoin, mergeIntoGaps, planMapWindows, windowsToMatch, type Stretch } from '@/lib/ayahMap';
+import { fromJoin, holdAcrossJoin, mergeIntoGaps, planMapWindows, reachBack, windowsToMatch, type Stretch } from '@/lib/ayahMap';
 import type { Pause } from '@/lib/pauses';
 import type { VerseData } from '@/lib/quranData';
 import { newMatchTicket, watchQueue, type QueueSighting } from '@/lib/queueWatch';
@@ -31,6 +31,10 @@ export interface MapRun {
   onAligner?: (seen: QueueSighting) => void;
 }
 
+/** The aligner's answer for a stretch it heard no Quran passage in (`passage_not_detected` in the sidecar). */
+export const isNoPassage = (data: unknown): boolean =>
+  !!data && typeof data === 'object' && (data as { code?: unknown }).code === 'passage_not_detected';
+
 /**
  * Maps a long recording (`ayahMap.ts`): each stretch not captioned yet
  * matched in turn -- one at a time, as the aligner takes no more than two
@@ -49,6 +53,8 @@ export function useAyahMap() {
       reciter: run.reciter, provider: run.provider, breaks: run.breaks, ticket,
     }, form => fetch('/api/audio/match', { method: 'POST', body: form })).finally(stopWatching);
     const data = await res.json().catch(() => null);
+    // A stretch with no Quran in it -- a du'a, a takbir, a talk -- has no captions, and the rest is mapped on.
+    if (isNoPassage(data)) return [];
     if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
     return (data.verses || []) as VerseData[];
   };
@@ -65,8 +71,9 @@ export function useAyahMap() {
       const map = await windows.reduce<Promise<VerseData[] | null>>(async (pending, window, i) => {
         const sofar = await pending;
         if (!sofar || !run.stillOpen()) return null;
-        // Held across the pauses it was cut in, at either end, as a match of the whole would be.
-        const merged = mergeIntoGaps(sofar, await matchStretch(run, window));
+        // Heard from its ayah's start (`reachBack`), held across the pauses it was cut in as a whole match would be.
+        const heard = await matchStretch(run, { start: reachBack(sofar, window.start), end: window.end });
+        const merged = mergeIntoGaps(sofar, fromJoin(heard, window.start));
         const next = holdAcrossJoin(holdAcrossJoin(merged, window.start), window.end);
         if (!run.stillOpen()) return null;
         await run.onProgress(next);

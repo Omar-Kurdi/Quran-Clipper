@@ -910,7 +910,7 @@ MAX_ORPHAN_WORDS = 4
 #: قَدِيرٌ in the same window as the start of 3:190, the window was labelled
 #: 3:190 alone because a phrase never spans an ayah, and the five words left
 #: over vanished from the timeline while فِى was stretched across their audio.
-#: Still bounded by `MAX_PHRASE_WORDS` and by the same-ayah rule.
+#: Bounded by `MAX_PHRASE_WORDS` and the same-ayah rule, bar `_read_out_ahead`.
 MAX_INTERIOR_ORPHAN_WORDS = 8
 
 #: A phrase whose decoded text matches the reference this poorly is not part of
@@ -1470,6 +1470,23 @@ def _match_ratio(decoded: str, ref_words: list[tuple[str, int, str]], start: int
     return difflib.SequenceMatcher(None, tokens, window).ratio()
 
 
+def _read_out_ahead(decoded: str, ref_words: list[tuple[str, int, str]], first: int, start: int, end: int) -> bool:
+    """Whether a phrase claimed as `start`-`end` read out the stranded words from `first` before them too.
+
+    One window can hold the end of an ayah and the next one or two whole --
+    Abdullah Al-Mousa reads An-Nisa 4:157's last nine words, 4:158 and 4:159
+    in one -- and is claimed from the later ayah, as a phrase never spans an
+    ayah, or from a word into it. What it held before that was stranded, more
+    of it than `MAX_INTERIOR_ORPHAN_WORDS`, or across an ayah's end, and so
+    vanished from the timeline. A read-out that matches better with those
+    words in front of its claim says they were recited there; at most
+    `MAX_PHRASE_WORDS` of them.
+    """
+    return start - first <= MAX_PHRASE_WORDS and (
+        _match_ratio(decoded, ref_words, first, end) > _match_ratio(decoded, ref_words, start, end)
+    )
+
+
 def _unclaimed_between(decode, boundaries, previous_end: float, next_start: float, cursor: int) -> str | None:
     """Read-out of the window(s) no assignment claimed between two segments."""
     if next_start <= previous_end:
@@ -1519,17 +1536,24 @@ def _absorb_orphan_words(
         next_start, next_end, next_score, next_phrase_start, next_phrase_end = repaired[i + 1]
 
         first, last = end + 1, next_start - 1
-        if last < first or last - first + 1 > MAX_INTERIOR_ORPHAN_WORDS:
+        if last < first:
             continue
         # A phrase never spans an ayah boundary, so only a neighbour in the
-        # orphans' own ayah may take them.
+        # orphans' own ayah may take them -- unless the phrase after them
+        # reads them out, which is past every cap: see `_read_out_ahead`.
         verse_key = ref_words[first][0]
-        if any(ref_words[w][0] != verse_key for w in range(first, last + 1)):
-            continue
-
-        to_previous = ref_words[end][0] == verse_key and last - start + 1 <= MAX_PHRASE_WORDS
-        to_next = ref_words[next_start][0] == verse_key and next_end - first + 1 <= MAX_PHRASE_WORDS
-        if not to_previous and not to_next:
+        one_ayah = all(ref_words[w][0] == verse_key for w in range(first, last + 1))
+        to_previous = one_ayah and ref_words[end][0] == verse_key and last - start + 1 <= MAX_PHRASE_WORDS
+        to_next = one_ayah and ref_words[next_start][0] == verse_key and next_end - first + 1 <= MAX_PHRASE_WORDS
+        if last - first + 1 > MAX_INTERIOR_ORPHAN_WORDS or not (to_previous or to_next):
+            if _read_out_ahead(decodes[i + 1], ref_words, first, next_start, next_end):
+                repaired[i + 1] = (first, next_end, _match_ratio(decodes[i + 1], ref_words, first, next_end),
+                                   min(next_phrase_start, phrase_end), next_phrase_end)
+                log.info(
+                    "phrase %.2f-%.2fs reads out %d stranded word(s) before its own: %r",
+                    next_phrase_start, next_phrase_end, last - first + 1,
+                    " ".join(ref_words[w][2] for w in range(first, last + 1)),
+                )
             continue
 
         previous_extended = _match_ratio(decodes[i], ref_words, start, last)

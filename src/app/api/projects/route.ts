@@ -9,6 +9,7 @@ import { describeDbError } from '@/lib/dbError';
 import { markerStyleOf, placementOf } from '@/lib/ayahMarker';
 import { normalizeClips } from '@/lib/recordingClips';
 import { normalizeAudioTags } from '@/lib/audioTags';
+import { normalizeWindow } from '@/lib/recordingWindow';
 import { needsContentSync, syncProjectContent, CONTENT_SYNC_MAX_AGE_MS } from '@/lib/contentSync';
 
 const memoryProjects: any[] = [];
@@ -161,13 +162,8 @@ export async function POST(req: NextRequest) {
       // rebuild the same clip from the original if the copy is gone.
       audioFileName: typeof body.audioFileName === 'string' ? body.audioFileName : '',
       audioKey: typeof body.audioKey === 'string' ? body.audioKey : '',
-      trimWindow:
-        body.trimWindow &&
-        Number.isFinite(body.trimWindow.start) &&
-        Number.isFinite(body.trimWindow.end) &&
-        body.trimWindow.end > body.trimWindow.start
-          ? { start: body.trimWindow.start, end: body.trimWindow.end }
-          : null,
+      // With the stretches cut from its middle, which a copy made again from the original leaves out too.
+      trimWindow: normalizeWindow(body.trimWindow),
       // An upload's clips, as windows on its recording; anything else is dropped.
       clips: normalizeClips(body.clips),
       audioTags: normalizeAudioTags(body.audioTags),

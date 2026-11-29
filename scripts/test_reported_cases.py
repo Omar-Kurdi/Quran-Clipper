@@ -189,5 +189,25 @@ if os.path.exists(ROOT + baqara):
 else:
     print("  SKIP  Al_Baqara_121_141.mp3 is not in scripts/audio/")
 
+# Abdullah Al-Mousa, 12 Ramadan 1446, 198.7-520s: a part of a long recording as
+# the studio maps it, detected as 4:155-169. Two windows each held the end of
+# one ayah and more after it, and were claimed from the later ayah: 4:155 said
+# a second time lost بَلْ طَبَعَ ... قَلِيلًۭا and 4:156 its وَبِكُفْرِهِمْ, and
+# 4:157's last eleven words never reached the timeline at all, 4:158's first
+# caption stretched over their audio.
+nisa = "scripts/audio/_12_1446_KBXCPn9ELUc_-198-520.mp3"
+if os.path.exists(ROOT + nisa):
+    def said(key):
+        return [(s.start_word + 1, s.end_word + 1) for s in segs(nisa) if s.verse_key == key]
+    check("al-mousa: 4:155 said twice ends twice on قَلِيلًۭا (w14-22)", said("4:155").count((14, 22)) == 2, str(said("4:155")))
+    check("al-mousa: 4:156 keeps وَبِكُفْرِهِمْ (w1-6)", (1, 6) in said("4:156"), str(said("4:156")))
+    check(
+        "al-mousa: every word of 4:157 is captioned (w24-34)",
+        set(range(24, 35)) <= {w for a, b in said("4:157") for w in range(a, b + 1)},
+        str(said("4:157")),
+    )
+else:
+    print("  SKIP  _12_1446_KBXCPn9ELUc_-198-520.mp3 is not in scripts/audio/")
+
 print(f"\n{'FAILED: '+', '.join(fails) if fails else 'all reported cases pass'}")
 sys.exit(1 if fails else 0)

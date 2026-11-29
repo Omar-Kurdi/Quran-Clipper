@@ -1004,6 +1004,9 @@ export const ar: Dictionary = {
     unavailable: 'حمّل مقطعًا أو ارفع تسجيلًا لتحرير صوته.',
     cutWithAudio: 'احذف مع صوته',
     cutWithAudioTitle: 'احذف هذا التعليق واقطع جزءه من التسجيل',
+    cutLongReading: 'ما زال التسجيل قيد القراءة. حاول بعد قليل.',
+    cutLongWorking: 'يُقطع من التسجيل الآن. يستغرق ذلك نحو نصف دقيقة في تسجيل بهذا الطول.',
+    cutLongDone: (kept: string) => `حُذف مع صوته: صار طول التسجيل ${kept}.`,
   },
 
   trim: {

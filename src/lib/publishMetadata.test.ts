@@ -118,6 +118,11 @@ describe('publish metadata', () => {
     expect(meta.description).not.toContain('Translation:');
   });
 
+  it('names the reciter in the description, and leaves the line out when none is known', () => {
+    expect(buildPublishMetadata({ ...base, reciterName: 'عبيدة موفق' }).description).toContain('Reciter: عبيدة موفق');
+    expect(buildPublishMetadata({ ...base, reciterName: '' }).description).not.toContain('Reciter:');
+  });
+
   it('names the Quran Foundation in the description, the credit its terms ask of a video', () => {
     expect(buildPublishMetadata(base).description).toContain('Quran Foundation');
   });

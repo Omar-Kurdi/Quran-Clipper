@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
 import { keptSource } from '@/lib/editSources';
-import { longCutWindow } from '@/lib/longAudio';
-import { LISTEN_ID, cutLongAudio, forgetOldListens, listenFile, readEnvelope } from '@/lib/longAudioServer';
+import { keptStretchesFrom, longCutWindow } from '@/lib/longAudio';
+import { LISTEN_ID, cutLongAudio, forgetOldListens, keepLongAudio, listenFile, readEnvelope } from '@/lib/longAudioServer';
 import { findFfmpeg } from '@/lib/renderRunner';
 import { servedFile } from '@/lib/servedFile';
 import { studioMode } from '@/lib/studioMode';
@@ -16,6 +16,8 @@ import { studioMode } from '@/lib/studioMode';
  * is (`editSources`), and its peak envelope and length back with the id.
  * `op=cut`: the id, and the stretch to keep; that stretch back as an MP3, or
  * with `format=wav` as a WAV, for an export of it.
+ * `op=keep`: the id, and the stretches to keep (`stretches`, JSON); those joined, as `op=cut` sends one --
+ * a stretch cut from the middle, and the audio made again from the original after one was.
  * GET `?id=`: the copy to listen to while trimming (`readEnvelope`).
  */
 export async function GET(req: NextRequest) {
@@ -44,7 +46,8 @@ export async function POST(req: NextRequest) {
   const source = await keptSource(form);
   if ('error' in source) return NextResponse.json({ error: source.error }, { status: source.status });
   try {
-    return form.get('op') === 'cut' ? await cut(ffmpeg, source.file, form) : await read(ffmpeg, source);
+    const op = form.get('op');
+    return op === 'cut' ? await cut(ffmpeg, source.file, form) : op === 'keep' ? await keep(ffmpeg, source.file, form) : await read(ffmpeg, source);
   } catch (err) {
     return NextResponse.json({ error: `Could not read the recording: ${(err as Error).message.split('\n').slice(-2).join(' ')}` }, { status: 502 });
   }
@@ -62,10 +65,21 @@ async function read(ffmpeg: string, source: { id: string; file: string }) {
 async function cut(ffmpeg: string, file: string, form: FormData) {
   const window = longCutWindow(Number(form.get('start')), Number(form.get('end')), Number(form.get('duration')));
   if (!window) return NextResponse.json({ error: 'That is no stretch to keep, or longer than one trim keeps.' }, { status: 400 });
+  return written(form, (output, format) => cutLongAudio(ffmpeg, file, window, output, format));
+}
+
+async function keep(ffmpeg: string, file: string, form: FormData) {
+  const stretches = keptStretchesFrom(form.get('stretches'), Number(form.get('duration')) || Infinity);
+  if (!stretches) return NextResponse.json({ error: 'Those are no stretches of the recording to keep.' }, { status: 400 });
+  return written(form, (output, format) => keepLongAudio(ffmpeg, file, stretches, output, format));
+}
+
+/** What `write` makes, sent back: an MP3, or a WAV with `format=wav`. */
+async function written(form: FormData, write: (output: string, format: 'mp3' | 'wav') => Promise<void>) {
   const wav = form.get('format') === 'wav';
   const output = path.join(os.tmpdir(), `qc-long-${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${wav ? 'wav' : 'mp3'}`);
   try {
-    await cutLongAudio(ffmpeg, file, window, output, wav ? 'wav' : 'mp3');
+    await write(output, wav ? 'wav' : 'mp3');
     const bytes = await readFile(output);
     return new NextResponse(new Uint8Array(bytes), { headers: { 'content-type': wav ? 'audio/wav' : 'audio/mpeg', 'cache-control': 'no-store' } });
   } finally {

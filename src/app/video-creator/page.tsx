@@ -76,8 +76,9 @@ import { asFrameLayout, DEFAULT_FRAME_LAYOUT } from '@/lib/frameLayout';
 import { asCaptionTransition, asWordEffect, asMotionSpeed, asHighlightColour, MOTION_DEFAULTS, motionForNewMatch } from '@/lib/captionMotion';
 import { clipWindow, timelineView, playFrom, pastClipEnd } from '@/lib/clipWindow';
 import { nextToCheck, captionChecks } from '@/lib/captionChecks';
-import { decodeAudioFile, buildTrimmedFile, type TrimResult } from '@/lib/audioTrim';
-import { cutLong, cutLongStretch, isLongFile } from '@/hooks/useLongAudio';
+import { decodeAudioFile, buildKeptFile, buildTrimmedFile, type TrimResult } from '@/lib/audioTrim';
+import { keptStretches, normalizeWindow, stretchOf, windowOf, withCutOut, type RecordingWindow } from '@/lib/recordingWindow';
+import { cutLong, cutLongStretch, isLongFile, keepLongStretches } from '@/hooks/useLongAudio';
 import { isLongAudio } from '@/lib/longAudio';
 import { STYLE_PRESETS, applyStylePreset, matchingPreset } from '@/lib/stylePresets';
 import { backgroundSeconds, builtInCandidates, chooseBackground, sample, searchOrientation, type BackgroundCandidate } from '@/lib/backgroundMatch';
@@ -92,7 +93,7 @@ import { useTransportKeys } from '@/hooks/useTransportKeys';
 import { staysUp, useSaveStatus } from '@/hooks/useSaveStatus';
 import { SaveNotice } from '@/components/SaveNotice';
 import { useVideoExport, type StretchAudio } from '@/hooks/useVideoExport';
-import { buildProjectPayload, formatStoredDuration, projectTitle, timelinePassage } from '@/lib/projectPayload';
+import { buildProjectPayload, formatStoredDuration, namedPassage, projectTitle, surahOfMap, timelinePassage } from '@/lib/projectPayload';
 import {
   buildDraft, clearDraft, forgetRecoverableDraft, recoverableDraft, replaceRecoverableDraft, serverRecoverableDraft, subscribeToDraft
 } from '@/lib/draftStore';
@@ -211,12 +212,6 @@ const unmatchedPassage = (track: number | undefined) => {
   };
 };
 
-/** The one surah a map's captions are from, or undefined for none or several. */
-const surahOfMap = (map: VerseData[]) => {
-  const surahs = new Set(map.map(verse => Number((verse.verseKey || '').split(':')[0])).filter(Number.isFinite));
-  return surahs.size === 1 ? [...surahs][0] : undefined;
-};
-
 /** An upload's own tag, read from the start of the file; null for none, or when it cannot be read. */
 const tagsOf = (file: File): Promise<AudioTags | null> =>
   file.slice(0, TAG_HEAD_BYTES).arrayBuffer().then(bytes => readAudioTags(new Uint8Array(bytes))).catch(() => null);
@@ -246,7 +241,7 @@ export default function VideoCreatorPage() {
    * "0s" now means 34s into the file the user still has on disk. Accumulated
    * in original-file time so ground truth stays reproducible from that file.
    */
-  const [trimWindow, setTrimWindow] = useState<{ start: number; end: number } | null>(null);
+  const [trimWindow, setTrimWindow] = useState<RecordingWindow | null>(null);
   /**
    * The name of the file the user actually has, which `customAudioName` stops
    * being the moment anything is trimmed -- it becomes `x-trimmed.wav`, and
@@ -273,7 +268,7 @@ export default function VideoCreatorPage() {
    * apart: `trimWindow` is where the *current* audio came from, this is what the
    * next upload has to be cut to before it matches the timeline on screen.
    */
-  const [awaitingAudio, setAwaitingAudio] = useState<{ fileName: string; trim: { start: number; end: number } | null; key?: string; source?: string } | null>(null);
+  const [awaitingAudio, setAwaitingAudio] = useState<{ fileName: string; trim: RecordingWindow | null; key?: string; source?: string } | null>(null);
   /**
    * The edit of the recording (`audioEdit`): what is cut, how fast it plays,
    * the clean-ups. `audioUrl` stays the recording itself -- what the aligner
@@ -635,6 +630,10 @@ export default function VideoCreatorPage() {
    * page may still hold the last project's file and tags. Never a clip.
    */
   const mapCandidate = useRef<string | null>(null);
+  /** Delete with its audio on a long recording (`cutLongCaption`): running, and what it last said, shown beside the button. */
+  const [longCut, setLongCut] = useState<{ busy: boolean; note: string | null }>({ busy: false, note: null });
+  /** The upload open now, for a map under way to see that it is still the file it is matching: a trim replaces it. */
+  const openUpload = useRef<File | null>(null);
   /** A fresh upload's key and measured length, until it is matched by itself. */
   const matchUploadOnMeasure = useRef<{ key: string; seconds: number } | null>(null);
   /** The saved project open now, which the clip tabs mark; null for one not saved yet. */
@@ -674,12 +673,14 @@ export default function VideoCreatorPage() {
   const [loadedClips, setLoadedClips] = useState(0);
   /** Set by Projects' New clip until a clip is made: the timeline says how to choose its stretch. */
   const [newClipHint, setNewClipHint] = useState(false);
-  /** A new clip starts with no motion, whatever the last one had; the rest of its style carries over. */
+  /** A new clip starts with a caption change of its own, not the last one's, and no other motion; the rest of its style carries over. */
   const beginClip = () => {
     if (!newClipPending.current) return;
     newClipPending.current = false;
-    setCanvasConfig(prev => ({ ...prev, ...MOTION_DEFAULTS }));
+    setCanvasConfig(prev => ({ ...prev, ...MOTION_DEFAULTS, ...motionForNewMatch(prev.captionTransition) }));
   };
+  /** The caption change the last clip cut from a recording was given, so the next one is given another. */
+  const lastClipTransition = useRef<string | undefined>(undefined);
 
   /**
    * Undo and redo over the project.
@@ -1008,7 +1009,17 @@ export default function VideoCreatorPage() {
    */
   const adoptAwaitedAudio = async (file: File, expecting: NonNullable<typeof awaitingAudio>) => {
     let adopted: TrimResult;
-    if (expecting.trim && (await isLongFile(file))) {
+    if (expecting.trim?.cuts?.length) {
+      // Stretches cut from its middle too: what it kept, joined -- by the server for a long file, else here.
+      const stretches = keptStretches(expecting.trim);
+      if (await isLongFile(file)) {
+        const blob = await keepLongStretches(file, { id: '', duration: Infinity }, stretches);
+        const kept = new File([blob], `${file.name.replace(/\.[^./]+$/, '') || 'audio'}-trimmed.mp3`, { type: 'audio/mpeg' });
+        adopted = { file: kept, url: URL.createObjectURL(kept), duration: stretches.reduce((sum, each) => sum + each.end - each.start, 0) };
+      } else {
+        adopted = buildKeptFile(await decodeAudioFile(file), stretches, expecting.fileName);
+      }
+    } else if (expecting.trim && (await isLongFile(file))) {
       // Too long for the browser to decode: cut on the server, as it was trimmed (`useLongAudio`).
       adopted = await cutLong(file, { id: '', duration: Infinity }, expecting.trim.start, expecting.trim.end);
     } else if (expecting.trim) {
@@ -1221,6 +1232,31 @@ export default function VideoCreatorPage() {
    * "after analysis" without needing to know which situation it's in.
    */
   const handleApplyTrim = (result: TrimResult & { trimStart: number; trimEnd: number }) => {
+    adoptCutOfUpload(result, {
+      verses: prev => trimTimeline(prev, result.trimStart, result.trimEnd),
+      lane: segments => trimLane(segments, result.trimStart, result.trimEnd),
+      // Compounding, not replacing: a second trim's 0s is the first trim's start.
+      window: windowOf(trimWindow, { start: result.trimStart, end: result.trimEnd }),
+      // Trimming re-encodes audio only, so the background video is still the full
+      // original. Accumulate how far into it the new clip now starts, and the
+      // canvas keeps the two lined up rather than losing the footage.
+      videoShift: result.trimStart,
+    });
+    setMatchStatus({ text: t.match.trimmed(formatDuration(result.duration)), tone: 'info' });
+    setShowTrimModal(false);
+  };
+
+  /**
+   * The upload replaced by a cut of itself -- a trim, or a stretch cut from
+   * its middle -- with everything on its clock moved as `moved` says: the
+   * captions, a hand-cut background lane, and where it sits in the original.
+   */
+  const adoptCutOfUpload = (result: TrimResult, moved: {
+    verses: (verses: VerseData[]) => VerseData[];
+    lane: (segments: BackgroundSegment[]) => BackgroundSegment[];
+    window: RecordingWindow;
+    videoShift: number;
+  }) => {
     // Only revoke the *audio* URL. When the source was a video, `videoBgUrl`
     // points at the same blob and the background still needs it -- revoking
     // here would blank the canvas the moment anyone trims a video.
@@ -1234,33 +1270,30 @@ export default function VideoCreatorPage() {
     // A different file from the one stored a moment ago, and a project already
     // saved against that one still needs it -- so this gets its own key rather
     // than overwriting.
-    setAudioKey(newAudioKey());
+    const trimmedKey = newAudioKey();
+    setAudioKey(trimmedKey);
+    // A recording being mapped is mapped on from here, its new file a stretch at a time (the effect below),
+    // and the map of the file before stops: its parts are on that file's clock.
+    if (mapCandidate.current && mapCandidate.current === audioKey) mapCandidate.current = trimmedKey;
+    openUpload.current = result.file;
     setAudioUrl(result.url);
     setAudioDuration(result.duration);
-    setVerses(prev => trimTimeline(prev, result.trimStart, result.trimEnd));
+    setVerses(moved.verses);
+    // Named by what is left: a recording with its opening Fatihah cut off is no longer Al-Fatihah.
+    const left = namedPassage(moved.verses(verses), { surahNumber: 0, start: 0, end: 0 });
+    if (left.surahNumber && left.surahNumber !== selectedSurah) takePassage({ ...unmatchedPassage(left.surahNumber), ayahStart: left.start, ayahEnd: left.end });
     // A hand-cut background lane is on the same clock, so it moves with them.
     setCanvasConfig(prev =>
-      prev.bgMode === 'custom' && prev.bgSegments?.length
-        ? { ...prev, bgSegments: trimLane(prev.bgSegments, result.trimStart, result.trimEnd) }
-        : prev
+      prev.bgMode === 'custom' && prev.bgSegments?.length ? { ...prev, bgSegments: moved.lane(prev.bgSegments) } : prev
     );
     setCurrentTime(0);
-    // Trimming re-encodes audio only, so the background video is still the full
-    // original. Accumulate how far into it the new clip now starts, and the
-    // canvas keeps the two lined up rather than losing the footage.
-    setVideoBgOffset(prev => prev + result.trimStart);
-    // Compounding, not replacing: a second trim's 0s is the first trim's start.
-    setTrimWindow(prev => {
-      const base = prev ? prev.start : 0;
-      return { start: base + result.trimStart, end: base + result.trimEnd };
-    });
+    setVideoBgOffset(prev => prev + moved.videoShift);
+    setTrimWindow(moved.window);
     if (audioElementRef.current) {
       audioElementRef.current.src = result.url;
       audioElementRef.current.currentTime = 0;
       audioElementRef.current.load();
     }
-    setMatchStatus({ text: t.match.trimmed(formatDuration(result.duration)), tone: 'info' });
-    setShowTrimModal(false);
   };
 
   /**
@@ -1426,6 +1459,43 @@ export default function VideoCreatorPage() {
     const current = audioEditRef.current;
     if (!verse) return;
     void applyAudioEdit(withCuts(current, [{ start: toSource(verse.startTime, current, 'start'), end: toSource(verse.endTime, current, 'end') }]));
+  };
+  /**
+   * The same for a recording too long to edit whole (`canEditAudio`): the
+   * caption's stretch cut out of the file itself by the server, the rest
+   * joined (`keepLongStretches`), and the upload replaced by that, as a trim
+   * replaces it -- so it is mapped on, clipped and saved as any trimmed
+   * recording is, its window on the original keeping the cut. One at a time,
+   * and not while the last one's file is still being read.
+   */
+  const cutLongCaption = async () => {
+    const verse = verses[selectedIndex];
+    const file = customAudioFile;
+    const long = playable.long;
+    if (!verse || !file || longCut.busy) return;
+    if (!long) return setLongCut({ busy: false, note: t.editAudio.cutLongReading });
+    const span = { start: Math.max(0, verse.startTime), end: Math.min(long.duration, verse.endTime) };
+    const kept = [{ start: 0, end: span.start }, { start: span.end, end: long.duration }].filter(each => each.end - each.start >= 0.05);
+    if (!kept.length || span.end - span.start < 0.05) return;
+    setLongCut({ busy: true, note: t.editAudio.cutLongWorking });
+    try {
+      const blob = await keepLongStretches(file, long, kept);
+      const cutFile = new File([blob], `${file.name.replace(/\.[^./]+$/, '') || 'audio'}-cut.mp3`, { type: 'audio/mpeg' });
+      const duration = kept.reduce((sum, each) => sum + each.end - each.start, 0);
+      const edit = withCuts(NO_EDIT, [span], long.duration);
+      adoptCutOfUpload({ file: cutFile, url: URL.createObjectURL(cutFile), duration }, {
+        verses: prev => retime(prev, NO_EDIT, edit),
+        lane: segments => segments
+          .map(segment => ({ ...segment, start: toEdited(segment.start, edit), end: toEdited(segment.end, edit) }))
+          .filter(segment => segment.end - segment.start >= 0.05),
+        window: withCutOut(trimWindow, span, long.duration),
+        // A background video cannot follow a cut from the middle; it plays on from where it was.
+        videoShift: 0,
+      });
+      setLongCut({ busy: false, note: t.editAudio.cutLongDone(formatDuration(duration)) });
+    } catch (err) {
+      setLongCut({ busy: false, note: t.editAudio.failed((err as Error).message) });
+    }
   };
 
   /**
@@ -2192,7 +2262,8 @@ export default function VideoCreatorPage() {
       clipName: saved,
       duration,
       trim: null,
-      from: trimWindow && uploadOriginalName
+      // A window with a stretch cut from its middle is no one stretch of the original.
+      from: trimWindow && !trimWindow.cuts?.length && uploadOriginalName
         ? { name: uploadOriginalName, start: trimWindow.start, end: trimWindow.end }
         : null,
     });
@@ -2243,13 +2314,16 @@ export default function VideoCreatorPage() {
   /** The project as it stands, in the shape a save sends; `over` for a clip made from it (`makeClipProject`). */
   const currentProjectPayload = (over: Partial<Parameters<typeof buildProjectPayload>[0]> = {}) => {
     // The ayahs the timeline holds, not the ones first asked for: a project
-    // trimmed down kept the old range in its title and passage.
-    const held = timelinePassage(verses, { surahNumber: selectedSurah, start: ayahStart, end: ayahEnd });
+    // trimmed down kept the old range in its title and passage -- and the
+    // surah too, which a clip of An-Nisa cut from a recording detected as
+    // Al-Fatihah saved as "1:150-152". A clip's own captions when it is one.
+    const held = namedPassage(over.verses ?? verses, { surahNumber: selectedSurah, start: ayahStart, end: ayahEnd });
+    const named = held.surahNumber !== selectedSurah ? SURAHS_LIST.find(each => each.number === held.surahNumber) : undefined;
     const storedBase = withStoredBackgrounds(canvasConfig);
     const payload = buildProjectPayload({
-      surahNumber: selectedSurah,
-      surahNameArabic,
-      surahNameEnglish,
+      surahNumber: named?.number ?? selectedSurah,
+      surahNameArabic: named?.nameArabic ?? surahNameArabic,
+      surahNameEnglish: named?.nameEnglish ?? surahNameEnglish,
       ayahStart: held.start,
       ayahEnd: held.end,
       reciterId: selectedReciter,
@@ -2676,15 +2750,17 @@ export default function VideoCreatorPage() {
   ) => {
     const key = newAudioKey();
     const stored = await storeProjectAudio(key, cut);
-    const held = timelinePassage(captions, { surahNumber: selectedSurah, start: ayahStart, end: ayahEnd });
-    // On the original's clock, however many trims deep the recording already is.
-    const origin = trimWindow?.start ?? 0;
+    const held = namedPassage(captions, { surahNumber: selectedSurah, start: ayahStart, end: ayahEnd });
+    const motion = motionForNewMatch(lastClipTransition.current ?? canvasConfig.captionTransition);
+    lastClipTransition.current = motion.captionTransition;
     const clip = {
       ...currentProjectPayload({
         ayahStart: held.start, ayahEnd: held.end, audioDurationSeconds: window.end - window.start,
-        audioKey: stored ? key : '', trimWindow: { start: origin + window.start, end: origin + window.end },
+        // On the original's clock, however many trims -- and cuts from its middle -- deep the recording already is.
+        audioKey: stored ? key : '', trimWindow: windowOf(trimWindow, window),
         // A hand-cut background lane is on the recording's clock: cut to the clip, as its captions are.
-        config: clipLaneConfig(withStoredBackgrounds(canvasConfig), window.start, window.end) as unknown as Record<string, unknown>,
+        // Its own caption change, as a matched clip has: clips made together do not all move alike.
+        config: { ...clipLaneConfig(withStoredBackgrounds(canvasConfig), window.start, window.end), ...motion } as unknown as Record<string, unknown>,
         ...over, verses: captions,
         // A clip, not the recording, and made from a window of the old layout only when it was.
         audioTags: { ...over.audioTags, windowOf: made.windowOf, clip: true },
@@ -2725,9 +2801,8 @@ export default function VideoCreatorPage() {
     const cut = payload.trimWindow as { start: number; end: number } | null | undefined;
     const recording = tags?.clip && tags.source && cut ? await savedRecordingOf(tags.source) : null;
     if (!recording || !cut) return null;
-    const origin = (recording.trimWindow as { start: number } | null | undefined)?.start ?? 0;
     const map = Array.isArray(recording.versesJson) ? recording.versesJson : [];
-    return { recording, map, window: { start: cut.start - origin, end: cut.end - origin } };
+    return { recording, map, window: stretchOf(normalizeWindow(recording.trimWindow), cut) };
   };
   /** A clip's captions, saved, written into its recording's map over the clip's stretch. */
   const writeClipBack = async (payload: Record<string, unknown>) => {
@@ -2841,8 +2916,7 @@ export default function VideoCreatorPage() {
     await handleSaveProject();
     const id = clipProject.current?.id;
     if (!id) return;
-    const origin = (recording.trimWindow as { start: number } | null | undefined)?.start ?? 0;
-    const held = { payload: { ...currentProjectPayload(), id }, verses, window: { start: cut.start - origin, end: cut.end - origin } };
+    const held = { payload: { ...currentProjectPayload(), id }, verses, window: stretchOf(normalizeWindow(recording.trimWindow), cut) };
     await handleLoadSavedProject(recording);
     setAdjusting(held);
     setMatchStatus({ text: t.clips.adjustHint, tone: 'info' });
@@ -2863,19 +2937,19 @@ export default function VideoCreatorPage() {
         ...trimTimeline(verses.filter(verse => verse.endTime <= held.window.start || verse.startTime >= held.window.end), start, end),
         ...trimTimeline(shiftTimeline(held.verses, held.window.start - start), 0, end - start, false),
       ].sort((a, b) => a.startTime - b.startTime);
-      await saveRecutClip(held.payload, cut, { start, end }, trimWindow?.start ?? 0, captions);
+      await saveRecutClip(held.payload, cut, { start, end }, trimWindow, captions);
     } catch (err) {
       setMatchStatus({ text: t.clips.cutFailed((err as Error).message), tone: 'error' });
     }
   };
   /**
    * A clip given a new stretch of its recording (`window`, on the recording's
-   * clock, `origin` where that starts in the original): its new cut kept, its
+   * clock, `recordingWindow` where the recording sits in the original): its new cut kept, its
    * row saved with `captions`, its ayahs and title -- the same project, its
    * look as it was -- and opened.
    */
   const saveRecutClip = async (
-    payload: Record<string, unknown>, cut: File, window: { start: number; end: number }, origin: number, captions: VerseData[]
+    payload: Record<string, unknown>, cut: File, window: { start: number; end: number }, recordingWindow: RecordingWindow | null, captions: VerseData[]
   ) => {
     const key = newAudioKey();
     const stored = await storeProjectAudio(key, cut);
@@ -2886,7 +2960,7 @@ export default function VideoCreatorPage() {
       ...payload, ...ayahs,
       title: projectTitle(String(payload.surahNameEnglish), surah, ayahs.ayahStart ?? Number(payload.ayahStart), ayahs.ayahEnd ?? Number(payload.ayahEnd)),
       audioKey: stored ? key : '', audioDuration: formatStoredDuration(window.end - window.start),
-      trimWindow: { start: origin + window.start, end: origin + window.end }, versesJson: captions,
+      trimWindow: windowOf(recordingWindow, window), versesJson: captions,
     };
     const res = await saveProject(clip, studio.mode);
     if (!res.ok) throw new Error(t.header.saveFailedStatus(res.status));
@@ -2915,8 +2989,7 @@ export default function VideoCreatorPage() {
     setMatchStatus({ text: t.clips.cutting, tone: 'info' });
     try {
       const cut = await cutFromSavedRecording(found.recording, window, reach);
-      const origin = (found.recording.trimWindow as { start: number } | null | undefined)?.start ?? 0;
-      await saveRecutClip(payload, cut, window, origin, clipFromMap(map, window));
+      await saveRecutClip(payload, cut, window, normalizeWindow(found.recording.trimWindow), clipFromMap(map, window));
     } catch {
       setMatchStatus({ text: t.clips.nudgeNeedsRecording, tone: 'error' });
     }
@@ -2987,14 +3060,15 @@ export default function VideoCreatorPage() {
       surahNameEnglish,
       ayahStart: clipPassage.start,
       ayahEnd: clipPassage.end,
-      reciterName: customAudioFile ? '' : selectedReciterMeta?.name || '',
+      // An upload's reciter is the artist its own tag names, where it names one: blank rather than a guess.
+      reciterName: customAudioFile ? uploadTags?.artist?.trim() || '' : selectedReciterMeta?.name || '',
       wordByWord: !!canvasConfig.translationFollowsWords,
       // Credited only when the card draws it.
       tafsirName: canvasConfig.showTafsir && verses.some(verse => shownTafsir(verses, tafsir.texts, verse.verseKey)) ? TAFSIR_NAME : undefined,
       verses
     }),
     [
-      clipPassage, surahNameArabic, surahNameEnglish, customAudioFile,
+      clipPassage, surahNameArabic, surahNameEnglish, customAudioFile, uploadTags?.artist,
       selectedReciterMeta, canvasConfig.translationFollowsWords, canvasConfig.showTafsir, verses, tafsir.texts
     ]
   );
@@ -3206,7 +3280,7 @@ export default function VideoCreatorPage() {
    */
   const restoreProjectAudio = async (proj: any) => {
     const fileName: string = proj.audioFileName || '';
-    const trim = proj.trimWindow && proj.trimWindow.end > proj.trimWindow.start ? proj.trimWindow : null;
+    const trim = normalizeWindow(proj.trimWindow);
 
     if (!fileName) {
       setCustomAudioFile(null);
@@ -3278,8 +3352,9 @@ export default function VideoCreatorPage() {
     setTickedSuggestions(new Set());
     const clip = proj.audioTags?.clip === true;
     mapCandidate.current = proj.audioFileName && proj.audioKey && !clip ? proj.audioKey : null;
-    const cut = proj.trimWindow as { start: number; end: number } | null | undefined;
-    matchClipOnOpen.current = clip && proj.audioKey && cut && !(proj.versesJson?.length) ? { key: proj.audioKey, seconds: cut.end - cut.start } : null;
+    const cut = normalizeWindow(proj.trimWindow);
+    const seconds = cut ? keptStretches(cut).reduce((sum, each) => sum + each.end - each.start, 0) : 0;
+    matchClipOnOpen.current = clip && proj.audioKey && cut && !(proj.versesJson?.length) ? { key: proj.audioKey, seconds } : null;
     if (clip) void takeCaptionsFromMap(proj);
   };
 
@@ -3447,9 +3522,9 @@ export default function VideoCreatorPage() {
     const window = clip.trimWindow;
     if (!file || !window || uploadTags?.clip || !uploadTags?.source || uploadTags.source !== clip.audioTags?.source) return clip;
     if (clip.audioKey && (await loadProjectAudio(clip.audioKey))) return clip;
-    const origin = trimWindow?.start ?? 0;
     const key = clip.audioKey || newAudioKey();
-    const cut = await cutClipAudio(file, window.start - origin, window.end - origin);
+    const at = stretchOf(trimWindow, window);
+    const cut = await cutClipAudio(file, at.start, at.end);
     return (await storeProjectAudio(key, cut)) ? { ...clip, audioKey: key } : clip;
   };
   /** A clip deleted from its tab: its row and, unless another project uses it, its audio; the recording opened if it was the one open. */
@@ -3492,10 +3567,9 @@ export default function VideoCreatorPage() {
   };
   /** The recording's clips that have captions, on its clock -- read afresh, not from the tabs, which may not have loaded yet. */
   const captionedClips = async (source: string | undefined) => {
-    const origin = trimWindow?.start ?? 0;
     const clips = source ? familyOf(asLibraryProjects((await listProjects(studio.mode)) ?? []), source).clips : [];
     return clips.flatMap(clip => (clip.trimWindow && Array.isArray(clip.versesJson) && clip.versesJson.length
-      ? [{ verses: clip.versesJson as VerseData[], window: { start: clip.trimWindow.start - origin, end: clip.trimWindow.end - origin } }] : []));
+      ? [{ verses: clip.versesJson as VerseData[], window: stretchOf(trimWindow, clip.trimWindow) }] : []));
   };
   /**
    * The map so far saved as the recording's project, named and numbered from
@@ -3503,8 +3577,9 @@ export default function VideoCreatorPage() {
    * audio stored the first time. The project's id.
    */
   const saveMapPart = async (next: VerseData[], tags: AudioTags | null, recordingId?: string): Promise<string> => {
-    const named = SURAHS_LIST.find(each => each.number === surahOfMap(next));
-    const held = timelinePassage(next, { surahNumber: named?.number ?? 0, start: 0, end: 0 });
+    // A map of several surahs -- a night prayer's -- is named by the first heard (`namedPassage`).
+    const held = namedPassage(next, { surahNumber: 0, start: 0, end: 0 });
+    const named = SURAHS_LIST.find(each => each.number === held.surahNumber);
     // The passage is the ayahs the map holds, not the whole surah: a recording of 32:13-25 is 32:13-25.
     if (named) takePassage({ ...unmatchedPassage(named.number), ...(held.start > 0 && { ayahStart: held.start, ayahEnd: held.end }) });
     const payload = latestPayload.current({
@@ -3536,6 +3611,8 @@ export default function VideoCreatorPage() {
     const begun = await beginMapping(file);
     if (!begun) return;
     const { tags } = begun;
+    // A recording matched for the first time gets a caption change as any match does; one carrying on keeps its own.
+    if (!verses.length) setCanvasConfig(prev => ({ ...prev, ...motionForNewMatch(prev.captionTransition) }));
     let recordingId = begun.recordingId;
     const mapping: MatchRun = { flow: playable.long ? 'long' : 'parts', phase: 'matching', file: true };
     setMatchRun(mapping);
@@ -3545,7 +3622,8 @@ export default function VideoCreatorPage() {
       file, long, pauses: recordingPauses, seed: seedFromClips(verses, captioned),
       surah: selectedSurah, ayahs: SURAHS_LIST.find(each => each.number === selectedSurah)?.numberOfAyahs ?? ayahEnd,
       reciter: selectedReciter, provider: matchProvider, breaks: screenBreaks,
-      stillOpen: () => (recordingId ? clipProject.current?.id === recordingId : mapCandidate.current === key),
+      // A trim keeps the project but not the file: the map of the file before it, on that file's clock, stops there.
+      stillOpen: () => openUpload.current === file && (recordingId ? clipProject.current?.id === recordingId : mapCandidate.current === key),
       onProgress: async next => {
         setVerses(next);
         recordingId = await saveMapPart(next, tags, recordingId);
@@ -3565,6 +3643,7 @@ export default function VideoCreatorPage() {
     else if (error) setMatchStatus({ text: t.clips.mapFailed(error), tone: 'error' });
   };
   useEffect(() => { startMappingRef.current = startMapping; });
+  useEffect(() => { openUpload.current = customAudioFile; }, [customAudioFile]);
   /** The recordings a map has been started for this visit, so one that stopped is not started again by itself. */
   const mapTried = useRef(new Set<string>());
   // A recording matched in parts -- a long one once the server has read it -- is mapped by itself once its pauses are known.
@@ -4539,7 +4618,9 @@ export default function VideoCreatorPage() {
                     onReorder={edit.reorder}
                     onDuplicate={() => edit.duplicate(audioDuration)}
                     onDelete={edit.remove}
-                    onCutAudio={canEditAudio ? cutSelectedAudio : undefined}
+                    onCutAudio={canEditAudio ? cutSelectedAudio : customAudioFile && studio.mode !== 'public' ? cutLongCaption : undefined}
+                    cutAudioBusy={!canEditAudio && (longCut.busy || !playable.long)}
+                    cutAudioNote={canEditAudio ? null : longCut.note}
                     onAdd={edit.add}
                     currentTime={currentTime}
                     timeOrigin={passage?.start ?? 0}

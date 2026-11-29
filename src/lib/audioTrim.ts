@@ -107,6 +107,23 @@ export function audioBufferToWav(buffer: AudioBuffer): Blob {
 
 export type TrimResult = { file: File; url: string; duration: number };
 
+/** `stretches` of the buffer joined, as one WAV: audio made again where a stretch was cut from its middle. */
+export function buildKeptFile(buffer: AudioBuffer, stretches: { start: number; end: number }[], originalName: string): TrimResult {
+  const parts = stretches.map(({ start, end }) => sliceBuffer(buffer, Math.max(0, start), Math.min(end, buffer.duration)));
+  const joined = new AudioBuffer({ numberOfChannels: buffer.numberOfChannels, length: Math.max(1, parts.reduce((sum, part) => sum + part.length, 0)), sampleRate: buffer.sampleRate });
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    let at = 0;
+    for (const part of parts) {
+      joined.copyToChannel(part.getChannelData(channel), channel, at);
+      at += part.length;
+    }
+  }
+  const blob = audioBufferToWav(joined);
+  const baseName = originalName.replace(/\.[^./]+$/, '') || 'audio';
+  const file = new File([blob], `${baseName}-trimmed.wav`, { type: 'audio/wav' });
+  return { file, url: URL.createObjectURL(file), duration: joined.duration };
+}
+
 /** Slices an already-decoded buffer to `[startSec, endSec]` and wraps the result as a downloadable/playable File. */
 export function buildTrimmedFile(buffer: AudioBuffer, startSec: number, endSec: number, originalName: string): TrimResult {
   const clampedStart = Math.max(0, Math.min(startSec, buffer.duration));

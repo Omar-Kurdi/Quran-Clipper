@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { VerseData } from './quranData';
 import {
-  clipFromMap, coverage, holdAcrossJoin, matchesInParts, MAP_IN_PARTS_SEC, mergeIntoGaps, mergeWindowTimeline, nudgedStretch, planMapWindows, seedFromClips, windowsToMatch, writeClipToMap,
+  clipFromMap, coverage, fromJoin, holdAcrossJoin, matchesInParts, MAP_IN_PARTS_SEC, mergeIntoGaps, mergeWindowTimeline, nudgedStretch, planMapWindows, reachBack, seedFromClips, windowsToMatch, writeClipToMap,
 } from './ayahMap';
 
 const verse = (verseKey: string, startTime: number, endTime: number, textUthmani = 'أ ب ج'): VerseData => ({
@@ -142,5 +142,31 @@ describe('holdAcrossJoin', () => {
   it('changes nothing where the captions already meet', () => {
     const met = [verse('32:20', 268.9, 290.7), verse('32:21', 290.7, 300)];
     expect(keys(holdAcrossJoin(met, 290.7))).toEqual(keys(met));
+  });
+});
+
+describe('reachBack', () => {
+  // Abdullah Al-Mousa's recording, cut at 251.1 s inside 4:155 said a second time.
+  const map = [
+    verse('4:154', 185.9, 198.7), verse('4:155', 198.7, 210.9), verse('4:155', 210.9, 221),
+    verse('4:155', 221, 231.7), verse('4:155', 231.7, 242.3), verse('4:155', 242.3, 251.1),
+  ];
+
+  it('matches the next part from the start of the ayah the last one ended in', () => {
+    expect(reachBack(map, 251.1)).toBe(198.7);
+  });
+
+  it('reaches back no further than it may, and not at all after a long silence or none', () => {
+    expect(reachBack(map, 251.1, 30)).toBeCloseTo(221.1, 5);
+    expect(reachBack(map, 300)).toBe(300);
+    expect(reachBack([], 251.1)).toBe(251.1);
+  });
+
+  it('adds only what was heard from the join on, so nothing heard again before it lies over the map', () => {
+    // Split differently on the second hearing: 245-258 is under half covered by the map's 242.3-251.1.
+    const heard = [verse('4:155', 232.1, 242.4), verse('4:155', 245, 258), verse('4:155', 251.07, 259.3), verse('4:156', 259.3, 265.6)];
+    expect(keys(mergeIntoGaps(map, fromJoin(heard, 251.1))).slice(-3)).toEqual([
+      ['4:155', 242.3, 251.1], ['4:155', 251.07, 259.3], ['4:156', 259.3, 265.6],
+    ]);
   });
 });

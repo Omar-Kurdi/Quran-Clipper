@@ -174,5 +174,67 @@ check(
     detail=f"got {kept163 and (ref163[kept163[0]][0], ref163[kept163[1]][0])}",
 )
 
+# An-Nisa 4:157-159 recited by Abdullah Al-Mousa, matched in a long recording:
+# one window held 4:157's last eleven words, 4:158 and most of 4:159, and was
+# claimed from 4:158, as a phrase never spans an ayah. The nine words of 4:157
+# the phrase before did not reach were more than `MAX_INTERIOR_ORPHAN_WORDS`,
+# so مِنْ عِلْمٍ ... وَمَا قَتَلُوهُ يَقِينًۢا never reached the timeline and
+# 4:158's بَل رَّفَعَهُ was stretched over their audio.
+print("\n_absorb_orphan_words -- words the phrase after them reads out")
+
+nisa = corpus.words_for_range(4, 157, 159)
+spans = align._ayah_bounds(nisa)
+first_157, last_157 = spans["4:157"]
+first_158 = spans["4:158"][0]
+said_before = [
+    "وَمَا قَتَلُوا وَمَا صَبَرُوا وَلَكِن شُبِِّيَ لَهُمْ وَإِنَّ الَّذِينَ اخْتَلَفُوا فِيهِ لَفِي شَكٍّ مِّنْهُ مَّا لَهُم",
+    "وَ لم بِهِ مِنْ عِلْمٍ إِلَّا اتِّبَعََ الظَّنِّ وَمَا قَتَلُوهُ يَقِينًا بَل رَّفَعَهُ اللَّهُ إِلَيْهِ وَكَانَ اللَّهُ عَزِيزًا "
+    "حَكِيمًا وَإِن مِّنْ أَهْلِ الْكِتَابِ إِلَّا لَيُؤْمِنَنَّ بِهِ قَبْلَ مَوْتِهِ وَيَوْمَ الْقِيَامَةِ",
+]
+claimed = [
+    (first_157 + 9, first_157 + 24, 0.94, 81.28, 95.70),  # 4:157:10-25
+    (first_158, first_158 + 18, 0.77, 95.70, 123.18),  # 4:158:1 - 4:159:11
+]
+repaired = align._absorb_orphan_words(claimed, said_before, nisa)
+scripted = {word for start, end, *_ in repaired for word in range(start, end + 1)}
+check(
+    "the nine words of 4:157 the phrase after them read out are scripted",
+    ok=set(range(first_157 + 25, last_157 + 1)) <= scripted,
+    detail=f"got {[(s, e) for s, e, *_ in repaired]}",
+)
+check("and 4:157:10-25 keeps exactly what it had", ok=repaired[0][:2] == claimed[0][:2])
+
+# Without the read-out saying them, nine words between two phrases are still
+# more than an edge takes back on a match score alone.
+unsaid = [said_before[0], "بَل رَّفَعَهُ اللَّهُ إِلَيْهِ وَكَانَ اللَّهُ عَزِيزًا حَكِيمًا وَإِن مِّنْ أَهْلِ الْكِتَابِ"]
+check(
+    "nine words no read-out says are not swept in",
+    ok=align._absorb_orphan_words(claimed, unsaid, nisa)[1][0] == first_158,
+)
+
+# The same recording, 4:155 said a second time: the window after the repeat's
+# first half held its last nine words, 4:156 and the start of 4:157, and was
+# claimed from 4:156's second word. Stranded across an ayah's end, the nine
+# words and وَبِكُفْرِهِمْ were offered to neither neighbour.
+again = corpus.words_for_range(4, 155, 157)
+spans = align._ayah_bounds(again)
+first_155 = spans["4:155"][0]
+first_156 = spans["4:156"][0]
+repeat_read_outs = [
+    "يَقْضِهِم مِِّيثَاقَهُمْ وَكُفْرِهِم بِآيَاتِ اللَّهِ وَقَتلِهِ الْأَنباء وَقَتْلِهِمُ الْأَنبِيَاءَ بِغَيْرِ حَقٍّ وَغوِهِمْ قُلُوبُنَا غُلْفٌ",
+    "بَلْ طَبَعَ اللَّهُ عَلَيْهَا بِكُفْرِهِمْ فَلَا يُؤْمِنُونَ إِلَّا قَلِيلًافْرِهِمْ وَقَوْلِهِمْ عَلَى مَرْيَمَ بُهْتَانًا عَظِيمًا "
+    "وَقَوْلِهِمْ إِنَّا قَتَلْنَا النَّسِيحَ عِيسَى ابْنَ مَرْيَمَ رَسُولَ اللَّهِ وَمَا قَتَلُوا وَمَا صَدَقهُمْ",
+]
+claimed = [
+    (first_155 + 2, first_155 + 12, 0.80, 33.01, 52.46),  # 4:155:3-13, said again
+    (first_156 + 1, spans["4:157"][0] + 11, 0.73, 52.46, 78.58),  # 4:156:2 - 4:157:12
+]
+repaired = align._absorb_orphan_words(claimed, repeat_read_outs, again)
+check(
+    "the rest of 4:155 said again, and 4:156's first word, go to the phrase that read them out",
+    ok=repaired[1][0] == first_155 + 13 and repaired[0][1] == claimed[0][1],
+    detail=f"got {[(s, e) for s, e, *_ in repaired]}",
+)
+
 print(f"\n{'FAILED: ' + ', '.join(FAILED) if FAILED else 'all checks passed'}")
 sys.exit(1 if FAILED else 0)

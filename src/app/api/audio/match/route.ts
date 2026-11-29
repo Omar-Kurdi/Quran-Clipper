@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { sidecarStatus } from '@/lib/sidecarHealth';
 import { SURAHS_LIST } from '@/lib/quranData';
 import { runGeminiMatch } from '@/lib/geminiMatcher';
-import { runForcedAlignMatch, screenBreaksFrom } from '@/lib/forcedAligner';
+import { AlignRequestError, runForcedAlignMatch, screenBreaksFrom } from '@/lib/forcedAligner';
 import {
   fetchVersesByDetectedSegments,
   enforceTimelineOrder,
@@ -395,7 +395,9 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ success: false, provider, error: err.message }, { status: 499 });
         }
         const error = err as Error;
-        if (!published) return NextResponse.json({ success: false, provider, error: error.message }, { status: 502 });
+        // The aligner's code with it, so a caller can tell a stretch with no Quran in it from a failure.
+        const code = err instanceof AlignRequestError ? err.code : undefined;
+        if (!published) return NextResponse.json({ success: false, provider, error: error.message, ...(code && { code }) }, { status: 502 });
         // The published timings stand on their own; without the aligner each
         // ayah is simply one caption, split only where the reciter repeated.
         console.warn(`[match] aligner unavailable, timing from ${published.provider} alone: ${error.message}`);

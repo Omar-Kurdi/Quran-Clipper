@@ -27,7 +27,7 @@ export interface LibraryProject {
   /** What the uploaded file's own tag says, and the folder it was picked from (`audioTags.ts`). */
   audioTags?: { artist?: string; title?: string; track?: number; folder?: string; source?: string; clip?: true; windowOf?: string } | null;
   /** Where its audio was cut from in the original. */
-  trimWindow?: { start: number; end: number } | null;
+  trimWindow?: { start: number; end: number; cuts?: { start: number; end: number }[] } | null;
   audioDuration?: string | number | null;
   clips?: unknown;
   versesJson?: unknown;

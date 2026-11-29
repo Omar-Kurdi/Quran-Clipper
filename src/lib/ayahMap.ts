@@ -119,6 +119,38 @@ export function holdAcrossJoin(map: readonly VerseData[], at: number): VerseData
   return map.map((caption, i) => (i === before ? { ...caption, endTime: after.startTime } : caption));
 }
 
+/** The furthest a part is matched from before where it was cut: see `reachBack`. */
+const REACH_BACK_SEC = 90;
+
+/**
+ * Where to match the part cut at `at` from: back at the start of the ayah the
+ * map's last caption before the join is of, so the part is heard knowing
+ * which ayah it opens inside -- at most `REACH_BACK_SEC` back, and at `at`
+ * where nothing was captioned just before it. What the map already holds of
+ * that stretch stays (`mergeIntoGaps`). Abdullah Al-Mousa's 36-min recording
+ * was cut in the pause inside 4:155 said a second time; the part after it
+ * opened on its last nine words, was heard as 4:156 onwards, and took them
+ * for 4:156's وَبِكُفْرِهِمْ.
+ */
+export function reachBack(map: readonly VerseData[], at: number, most = REACH_BACK_SEC): number {
+  const before = [...map].filter(caption => caption.endTime <= at + 0.05).sort((a, b) => a.startTime - b.startTime);
+  const last = before[before.length - 1];
+  if (!last || at - last.endTime > HOLD_ACROSS_SEC) return at;
+  let from = before.length - 1;
+  while (from > 0 && before[from - 1].verseKey === last.verseKey) from -= 1;
+  return Math.max(before[from].startTime, at - most);
+}
+
+/**
+ * The captions of a part matched from `reachBack`, less those that start
+ * before its join at `at`: the stretch before it was heard only to know
+ * where the part opens, and the map already has it -- one split differently
+ * there would lie over a caption the map keeps.
+ */
+export function fromJoin(matched: readonly VerseData[], at: number): VerseData[] {
+  return matched.filter(caption => caption.startTime >= at - 0.1);
+}
+
 /**
  * The recording's captions with one stretch of it given new ones: those
  * inside `window` give way to `replacement`, those outside it stay as they

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  ENVELOPE_PER_SEC, ENVELOPE_SAMPLE_RATE, EnvelopeMeter, LONG_AUDIO_SEC, MAX_LONG_TRIM_SEC, envelopePeaks, isLongAudio, longCutWindow
+  ENVELOPE_PER_SEC, ENVELOPE_SAMPLE_RATE, EnvelopeMeter, LONG_AUDIO_SEC, MAX_LONG_TRIM_SEC, envelopePeaks, isLongAudio, keptStretchesFrom, longCutWindow
 } from './longAudio';
 
 const PER_BUCKET = ENVELOPE_SAMPLE_RATE / ENVELOPE_PER_SEC;
@@ -72,5 +72,20 @@ describe('envelopePeaks', () => {
 
   it('draws nothing for no envelope', () => {
     expect(Array.from(envelopePeaks(new Uint8Array(0), 2))).toEqual([0, 0]);
+  });
+});
+
+describe('keptStretchesFrom', () => {
+  it('takes the stretches either side of a cut, as the studio sends them', () => {
+    expect(keptStretchesFrom('[{"start":0,"end":28.6},{"start":31.3,"end":2171.2}]', 2171.2))
+      .toEqual([{ start: 0, end: 28.6 }, { start: 31.3, end: 2171.2 }]);
+  });
+
+  it('refuses stretches out of order, overlapping, outside the recording or not JSON', () => {
+    expect(keptStretchesFrom('[{"start":10,"end":20},{"start":5,"end":8}]', 100)).toBeNull();
+    expect(keptStretchesFrom('[{"start":0,"end":20},{"start":15,"end":30}]', 100)).toBeNull();
+    expect(keptStretchesFrom('[{"start":0,"end":200}]', 100)).toBeNull();
+    expect(keptStretchesFrom('[]', 100)).toBeNull();
+    expect(keptStretchesFrom('not json', 100)).toBeNull();
   });
 });

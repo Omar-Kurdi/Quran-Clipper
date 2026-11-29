@@ -123,3 +123,41 @@ export function cutLongAudio(
     proc.once('close', code => (code === 0 ? resolve() : reject(new Error(stderr.trim() || 'ffmpeg could not cut the recording'))));
   });
 }
+
+/** A join's fade at either side, so a cut does not click: what an edit's joins get (`audioRender.ts`). */
+const JOIN_FADE_SEC = 0.01;
+
+/**
+ * The ffmpeg filter that keeps `stretches` of the input, in order, joined:
+ * each faded out and in at a join, never at the recording's own ends.
+ */
+export function keepFilter(stretches: readonly { start: number; end: number }[]): string {
+  const parts = stretches.map(({ start, end }, i) => {
+    const fades = [
+      i > 0 ? `afade=t=in:d=${JOIN_FADE_SEC}` : '',
+      i < stretches.length - 1 ? `afade=t=out:st=${Math.max(0, end - start - JOIN_FADE_SEC).toFixed(3)}:d=${JOIN_FADE_SEC}` : '',
+    ].filter(Boolean);
+    return `[0:a]atrim=start=${start.toFixed(3)}:end=${end.toFixed(3)},asetpts=PTS-STARTPTS${fades.map(fade => `,${fade}`).join('')}[k${i}]`;
+  });
+  return `${parts.join(';')};${stretches.map((_, i) => `[k${i}]`).join('')}concat=n=${stretches.length}:v=0:a=1[out]`;
+}
+
+/**
+ * The recording with only `stretches` kept, joined, as an MP3 -- or as `format` says -- written to
+ * `output`: a stretch cut from its middle, as a long recording's caption
+ * deleted with its audio is. Read whole, as `cutLongAudio` reads, so it is exact.
+ */
+export function keepLongAudio(
+  ffmpeg: string, file: string, stretches: readonly { start: number; end: number }[], output: string, format: CutFormat = 'mp3'
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(ffmpeg, [
+      '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', file,
+      '-filter_complex', keepFilter(stretches), '-map', '[out]', '-vn', ...CUT_CODECS[format], output,
+    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    proc.stderr?.on('data', chunk => { stderr = (stderr + chunk).slice(-2000); });
+    proc.once('error', reject);
+    proc.once('close', code => (code === 0 ? resolve() : reject(new Error(stderr.trim() || 'ffmpeg could not cut the recording'))));
+  });
+}

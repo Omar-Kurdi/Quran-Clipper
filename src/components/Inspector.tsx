@@ -37,6 +37,9 @@ interface InspectorProps {
   onDelete: () => void;
   /** Deletes the caption and cuts its stretch of the recording with it. Absent where the audio cannot be edited. */
   onCutAudio?: () => void;
+  /** A cut under way, which the button waits for, and what the last one said, shown under the actions. */
+  cutAudioBusy?: boolean;
+  cutAudioNote?: string | null;
   onAdd: () => void;
   /**
    * Cut this caption in two at the playhead, and join it to the one after it.
@@ -98,7 +101,7 @@ interface InspectorProps {
  */
 export const Inspector: React.FC<InspectorProps> = ({
   verses, index, isActive,
-  onText, onVerseNumber, onRepeat, onToggleWord, onNudge, onReorder, onDuplicate, onDelete, onCutAudio, onAdd,
+  onText, onVerseNumber, onRepeat, onToggleWord, onNudge, onReorder, onDuplicate, onDelete, onCutAudio, cutAudioBusy = false, cutAudioNote, onAdd,
   onSplit, onMerge, onChecked, currentTime, timeOrigin = 0, onSelect,
   translationIds, onTranslationIds, onTranslationText,
   translationFollowsWords, onTranslationFollowsWords, ayahNumberAtEnd = false,
@@ -396,10 +399,11 @@ export const Inspector: React.FC<InspectorProps> = ({
           {t.inspector.delete}
         </Button>
         {onCutAudio && (
-          <Button variant="danger" icon={<Scissors className="w-3.5 h-3.5" />} onClick={onCutAudio} disabled={verses.length <= 1} title={t.editAudio.cutWithAudioTitle}>
+          <Button variant="danger" icon={<Scissors className="w-3.5 h-3.5" />} onClick={onCutAudio} disabled={verses.length <= 1 || cutAudioBusy} title={t.editAudio.cutWithAudioTitle}>
             {t.editAudio.cutWithAudio}
           </Button>
         )}
+        {onCutAudio && cutAudioNote && <p role="status" className="basis-full text-xs text-slate-400">{cutAudioNote}</p>}
       </div>
 
       {/* Rarer edits, kept rather than dropped: reordering, adding a caption,
