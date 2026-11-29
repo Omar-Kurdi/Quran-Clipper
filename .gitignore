@@ -115,3 +115,6 @@ public/fonts/
 # them is local scratch.
 .skylos/cache/
 .skylos/baseline.json
+
+# Design mock-ups made while redesigning the studio; kept locally, not shipped.
+docs/design/

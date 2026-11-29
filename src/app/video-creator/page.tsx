@@ -630,6 +630,8 @@ export default function VideoCreatorPage() {
    * page may still hold the last project's file and tags. Never a clip.
    */
   const mapCandidate = useRef<string | null>(null);
+  /** The open project's audio being put back, for whatever has to wait until it is in. */
+  const audioRestoring = useRef<Promise<void>>(Promise.resolve());
   /** Delete with its audio on a long recording (`cutLongCaption`): running, and what it last said, shown beside the button. */
   const [longCut, setLongCut] = useState<{ busy: boolean; note: string | null }>({ busy: false, note: null });
   /** The upload open now, for a map under way to see that it is still the file it is matching: a trim replaces it. */
@@ -3391,7 +3393,7 @@ export default function VideoCreatorPage() {
     // Overrides the url just set whenever this project came from an upload --
     // `proj.audioUrl` is that upload's `blob:` url, which died with the tab
     // that made it.
-    void restoreProjectAudio(proj);
+    audioRestoring.current = restoreProjectAudio(proj).catch(() => undefined);
     // The project before's note -- a long recording being read, say -- is not this one's.
     setMatchStatus(null);
     // The list checked this project's content on the way here and took out an
@@ -3503,6 +3505,44 @@ export default function VideoCreatorPage() {
   /** The tabs: the open upload's recording and its clips, once read; none for anything else. */
   const tabs = family && family.source === familySource ? family : null;
   /** Another tab opened: the page open now saved first, as each tab keeps its own work. */
+  /**
+   * The export queue's way to the clips: `keep` saves what is open, as each
+   * clip renders with its own look and the open one's edits must not be lost;
+   * otherwise the clip (the recording, for null) is opened, and reported open
+   * only once its audio is in, so the queue never renders the one before.
+   * Opened without saving the one before: the queue may have changed its
+   * shape for a destination, which is no edit to its look.
+   */
+  const [queueOpening, setQueueOpening] = useState(false);
+  const queueOpeningRef = useRef(false);
+  const openForQueue = async (id: string | null, keep: boolean) => {
+    if (keep) {
+      if (openProjectId && !isSampleProject) await handleSaveProject();
+      return;
+    }
+    const project = id ? tabs?.clips.find(clip => clip.id === id) : tabs?.recording;
+    // The queue asks again each time it looks while this one opens.
+    if (!project || queueOpeningRef.current) return;
+    queueOpeningRef.current = true;
+    setQueueOpening(true);
+    try {
+      await handleLoadSavedProject(await withClipAudio(project).catch(() => project));
+      await audioRestoring.current;
+    } catch (err) {
+      setMatchStatus({ text: (err as Error).message, tone: 'error' });
+    } finally {
+      queueOpeningRef.current = false;
+      setQueueOpening(false);
+    }
+  };
+  /** The recording's clips as Export renders them, one after another. */
+  const exportClips = tabs ? {
+    clips: tabs.clips.map(clip => ({ id: clip.id, label: clipTabLabel(clip) })),
+    exportedClips: tabs.done,
+    // While a clip opens for the queue, none is: no job starts on the one before.
+    clipId: queueOpening ? '' : (tabs.clips.some(clip => clip.id === openProjectId) ? openProjectId : null),
+    onClip: openForQueue,
+  } : {};
   const openTab = async (project: LibraryProject | null, newClip = false) => {
     if (!project) return;
     if (project.id !== openProjectId) {
@@ -4858,6 +4898,7 @@ export default function VideoCreatorPage() {
         buildServerRender={buildServerRender}
         exportLane={exportLane}
         renderCheck={renderCheckInput}
+        {...exportClips}
       />
 
       {/* Saved Projects Drawer */}
