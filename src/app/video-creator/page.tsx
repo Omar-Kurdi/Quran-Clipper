@@ -3635,6 +3635,17 @@ export default function VideoCreatorPage() {
     return id;
   };
   /**
+   * A map run to the end, kept on the recording (`AudioTags.mapped`), so
+   * opening it again -- after a clip is deleted, say -- does not map it again
+   * by itself. Nothing for a recording that is not a project yet.
+   */
+  const markMapped = async (map: VerseData[], tags: AudioTags | null, recordingId?: string) => {
+    if (!recordingId && !map.length) return;
+    const done = { ...tags, mapped: true as const };
+    setUploadTags(done);
+    await saveMapPart(map, done, recordingId).catch(() => undefined);
+  };
+  /**
    * Maps the open recording a part at a time: each stretch nothing covers yet
    * matched and merged in, the map shown and saved after each, seeded from the
    * captions it has and its clips' -- which a match never replaces. A long
@@ -3679,8 +3690,10 @@ export default function VideoCreatorPage() {
       }),
     });
     setMatchRun(null);
-    if (map) setMatchStatus({ text: t.clips.mapped(new Set(map.map(verse => verse.verseKey)).size), tone: 'info' });
-    else if (error) setMatchStatus({ text: t.clips.mapFailed(error), tone: 'error' });
+    if (map) {
+      await markMapped(map, tags, recordingId);
+      setMatchStatus({ text: t.clips.mapped(new Set(map.map(verse => verse.verseKey)).size), tone: 'info' });
+    } else if (error) setMatchStatus({ text: t.clips.mapFailed(error), tone: 'error' });
   };
   useEffect(() => { startMappingRef.current = startMapping; });
   useEffect(() => { openUpload.current = customAudioFile; }, [customAudioFile]);
@@ -3691,7 +3704,7 @@ export default function VideoCreatorPage() {
     const long = partsOf();
     if (!long || !customAudioFile || !audioKey || mapCandidate.current !== audioKey || uploadTags?.clip) return;
     if (adjusting || ayahMap.running || !recordingPauses.length) return;
-    if (studio.mode === 'public' || isEdited(audioEdit) || mapTried.current.has(audioKey)) return;
+    if (studio.mode === 'public' || isEdited(audioEdit) || mapTried.current.has(audioKey) || uploadTags?.mapped) return;
     if (coverage(isSampleProject ? [] : verses, { start: 0, end: long.duration }) >= 0.95) return;
     mapTried.current.add(audioKey);
     void startMappingRef.current?.();

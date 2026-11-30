@@ -5,6 +5,9 @@ import type { Locale } from '@/lib/i18n';
  * studio's languages. Kept apart from the studio's dictionary: none of it is
  * shown inside the studio.
  */
+/** Asked on a first visit, in both languages at once, as neither is chosen yet (`LanguageChoice`). */
+export const LANGUAGE_PROMPT = { en: 'Which language would you like?', ar: 'بأي لغة تريد استخدام الموقع؟' } as const;
+
 export const LANDING_COPY = {
   en: {
     nav: { open: 'Open the studio', language: 'عربي', languageLabel: 'اقرأ هذه الصفحة بالعربية' },

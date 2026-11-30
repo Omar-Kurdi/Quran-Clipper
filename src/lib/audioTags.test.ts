@@ -72,4 +72,9 @@ describe('normalizeAudioTags, the recording a clip was cut from', () => {
       .toEqual({ clip: true, windowOf: 'proj_1795206759505_7elv0/clip-mwp2p6uq-1' });
     expect(normalizeAudioTags({ clip: 'yes', windowOf: '../../etc' })).toBeNull();
   });
+
+  it('keeps that a recording has been mapped to the end, and nothing else in its place', () => {
+    expect(normalizeAudioTags({ artist: 'x', mapped: true })).toEqual({ artist: 'x', mapped: true });
+    expect(normalizeAudioTags({ mapped: 'yes' })).toBeNull();
+  });
 });

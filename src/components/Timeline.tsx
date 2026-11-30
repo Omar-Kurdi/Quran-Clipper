@@ -4,7 +4,7 @@ import { isOpening, type OpeningKind } from '@/lib/openings';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mushafCaption, QPC_V2 } from '@/lib/mushafFonts';
 import { useStudioConfig } from '@/hooks/useStudioConfig';
-import { Play, Pause, RotateCcw, Zap, ZoomIn, ZoomOut, Volume2, VolumeX, Scissors, Link2, Link2Off, AlertTriangle, AudioLines } from 'lucide-react';
+import { Play, Pause, RotateCcw, Zap, ZoomIn, ZoomOut, Volume2, VolumeX, Scissors, Link2, Link2Off, AlertTriangle, AudioLines, Loader2 } from 'lucide-react';
 import { captionChecks, toCheckCount } from '@/lib/captionChecks';
 import { VerseData } from '@/lib/quranData';
 import { loadWaveform, type Waveform as WaveformData } from '@/lib/waveform';
@@ -126,6 +126,13 @@ const ZOOMS = [1, 2, 4, 8];
 const LONG_ZOOMS = [1, 2, 4, 8, 16, 32, 64];
 /** Longer than this, a recording gets `LONG_ZOOMS`. */
 const LONG_RECORDING_SEC = 600;
+/**
+ * Selecting on the strip past the edge of a zoomed timeline scrolls it: from
+ * this close to the edge, faster the further in, up to `EDGE_SCROLL_PX_PER_SEC`
+ * at the edge itself -- slow enough to stop on an ayah, quick enough to cross a page.
+ */
+const EDGE_SCROLL_ZONE_PX = 48;
+const EDGE_SCROLL_PX_PER_SEC = 600;
 
 /**
  * The timeline.
@@ -293,6 +300,9 @@ export const Timeline: React.FC<TimelineProps> = ({
    */
   const [clip, setClip] = useState<{ url: string; start: number; end: number } | null>(null);
   const [clipDrag, setClipDrag] = useState<'start' | 'end' | 'new' | null>(null);
+  /** Where the pointer is while a stretch is selected, and how a spot under it moves the selection. */
+  const dragXRef = useRef<number | null>(null);
+  const applyDragRef = useRef<(clientX: number) => void>(() => {});
   /** Where a fresh selection was started, which its other end is dragged away from. */
   const anchorRef = useRef(0);
   /** Whether a selection lets go on whole ayahs (`snapToAyahs`). */
@@ -443,8 +453,8 @@ export const Timeline: React.FC<TimelineProps> = ({
    */
   useEffect(() => {
     if (!clipDrag) return;
-    const move = (e: PointerEvent) => {
-      const t = xToTime(e.clientX);
+    const apply = (clientX: number) => {
+      const t = xToTime(clientX);
       setClip(prev => {
         // The same test `clipRange` makes below, and for the same reason: a
         // selection made against another file is no selection at all. Falling
@@ -464,8 +474,14 @@ export const Timeline: React.FC<TimelineProps> = ({
       });
       onSeek(Math.max(0, Math.min(t, duration)));
     };
+    applyDragRef.current = apply;
+    const move = (e: PointerEvent) => {
+      dragXRef.current = e.clientX;
+      apply(e.clientX);
+    };
     // Let go on whole ayahs, when that is asked for and there are ayahs to snap to.
     const up = () => {
+      dragXRef.current = null;
       setClipDrag(null);
       if (!snapRef.current) return;
       setClip(prev => {
@@ -482,16 +498,55 @@ export const Timeline: React.FC<TimelineProps> = ({
     };
   }, [clipDrag, xToTime, duration, audioUrl, onSeek, passage]);
 
-  // Keep the playhead in view when zoomed in.
+  /**
+   * Held near an edge, the timeline scrolls on at a steady pace, and the
+   * selection with it. Its own effect, kept for the whole drag: the one above
+   * starts over at every re-render the selection makes.
+   */
+  useEffect(() => {
+    if (!clipDrag) return;
+    let frame = 0;
+    let before = 0;
+    // Scroll positions are whole pixels on some screens: the fraction is carried, so a slow pace still moves.
+    let carry = 0;
+    const tick = (now: number) => {
+      const vp = viewportRef.current;
+      const x = dragXRef.current;
+      const seconds = before ? Math.min(0.05, (now - before) / 1000) : 0;
+      before = now;
+      if (vp && x !== null && seconds > 0) {
+        const box = vp.getBoundingClientRect();
+        const into = x < box.left + EDGE_SCROLL_ZONE_PX ? x - (box.left + EDGE_SCROLL_ZONE_PX)
+          : x > box.right - EDGE_SCROLL_ZONE_PX ? x - (box.right - EDGE_SCROLL_ZONE_PX) : 0;
+        const room = into < 0 ? vp.scrollLeft : vp.scrollWidth - vp.clientWidth - vp.scrollLeft;
+        if (into !== 0 && room > 0) {
+          const pace = Math.min(1, Math.abs(into) / EDGE_SCROLL_ZONE_PX) * EDGE_SCROLL_PX_PER_SEC;
+          carry += Math.sign(into) * Math.min(room, pace * seconds);
+          const step = Math.trunc(carry);
+          if (step) {
+            vp.scrollLeft += step;
+            carry -= step;
+            applyDragRef.current(x);
+          }
+        } else carry = 0;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [clipDrag]);
+
+  // Keep the playhead in view when zoomed in -- not while a stretch is selected,
+  // which scrolls at its own pace: jumping half a view at each seek ran it away.
   useEffect(() => {
     const vp = viewportRef.current;
-    if (!vp || zoom === 1 || !isPlaying) return;
+    if (!vp || zoom === 1 || !isPlaying || clipDrag) return;
     const x = ((currentTime - viewStart) / viewSpan) * vp.scrollWidth;
     const margin = vp.clientWidth * 0.15;
     if (x < vp.scrollLeft + margin || x > vp.scrollLeft + vp.clientWidth - margin) {
       vp.scrollLeft = Math.max(0, Math.min(x - vp.clientWidth / 2, vp.scrollWidth - vp.clientWidth));
     }
-  }, [currentTime, viewStart, viewSpan, zoom, isPlaying]);
+  }, [currentTime, viewStart, viewSpan, zoom, isPlaying, clipDrag]);
 
   /**
    * Where the clock reads 0:00, and how long the clip is. A built-in reciter's
@@ -747,7 +802,6 @@ export const Timeline: React.FC<TimelineProps> = ({
         />
 
         <span className="hidden md:inline text-xs text-slate-400">
-          {waveformState === 'loading' && t.timeline.readingAudio}
           {waveformState === 'unavailable' && t.timeline.waveformUnavailable}
         </span>
         <button
@@ -1065,6 +1119,14 @@ export const Timeline: React.FC<TimelineProps> = ({
             onPointerDown={e => { if (e.target === e.currentTarget) onSeek(xToTime(e.clientX)); }}
           >
             <Waveform peaks={waveform?.peaks ?? null} first={waveSlice?.first ?? 0} last={waveSlice?.last ?? 0} zoom={zoom} />
+            {/* Said where the waveform will be, held at the visible edge however far the track is scrolled:
+                a long recording takes a while to read, and an empty lane looked like nothing was happening. */}
+            {waveformState === 'loading' && (
+              <div role="status" className="sticky left-2 z-10 mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-slate-950/85 px-2 py-1 text-[11px] text-amber-300 pointer-events-none">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden />
+                {t.timeline.readingWaveform}
+              </div>
+            )}
 
             {loading && (
               <TimelineSkeleton

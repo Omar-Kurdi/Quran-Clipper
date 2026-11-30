@@ -29,6 +29,8 @@ export interface AudioTags {
    * log, and keeps it from being made a project twice.
    */
   windowOf?: string;
+  /** Set on a recording once its map has run to the end, so opening it again does not map it again by itself. */
+  mapped?: true;
 }
 
 /** The frames read, by id: 2.3 and 2.4's, then 2.2's. */
@@ -138,5 +140,6 @@ export function normalizeAudioTags(value: unknown): AudioTags | null {
   if (typeof raw.source === 'string' && RECORDING_SOURCE.test(raw.source)) out.source = raw.source;
   if (raw.clip === true) out.clip = true;
   if (typeof raw.windowOf === 'string' && WINDOW_OF.test(raw.windowOf)) out.windowOf = raw.windowOf;
+  if (raw.mapped === true) out.mapped = true;
   return Object.keys(out).length ? out : null;
 }

@@ -623,7 +623,7 @@ export const en = {
     mute: 'Mute',
     unmute: 'Unmute',
     volume: 'Volume',
-    readingAudio: 'reading audio…',
+    readingWaveform: 'Reading the recording — its waveform appears when this is done',
     waveformUnavailable: 'waveform unavailable',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',

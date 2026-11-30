@@ -615,7 +615,7 @@ export const ar: Dictionary = {
     mute: 'كتم الصوت',
     unmute: 'إلغاء الكتم',
     volume: 'مستوى الصوت',
-    readingAudio: 'جارٍ قراءة الصوت…',
+    readingWaveform: 'جارٍ قراءة التسجيل — تظهر الموجة الصوتية عند الانتهاء',
     waveformUnavailable: 'الموجة غير متاحة',
     zoomIn: 'تكبير',
     zoomOut: 'تصغير',

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useLocale } from '@/components/LocaleProvider';
 import { RECITERS } from '@/lib/quranData';
 import { HeroDemo } from './HeroDemo';
+import { LanguageChoice } from './LanguageChoice';
 import { LANDING_COPY, type LandingCopy } from './landingCopy';
 import { SiteFooter, SiteHeader } from './SiteChrome';
 import './landing.css';
@@ -14,9 +15,10 @@ const STUDIO = '/video-creator';
 /**
  * The public front page: what the studio makes, shown running, then how, then
  * the way in. Everything links on to /video-creator; nothing here needs an
- * account or asks for anything.
+ * account or asks for anything -- bar, on a first visit, which language
+ * (`askLanguage`, when no choice is on record yet).
  */
-export function Landing() {
+export function Landing({ askLanguage = false }: { askLanguage?: boolean }) {
   const { locale } = useLocale();
   const copy = LANDING_COPY[locale];
   return (
@@ -44,6 +46,7 @@ export function Landing() {
         </section>
       </main>
       <SiteFooter copy={copy} />
+      <LanguageChoice ask={askLanguage} />
     </div>
   );
 }
