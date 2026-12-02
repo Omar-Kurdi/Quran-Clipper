@@ -187,6 +187,9 @@ def normalize_for_vocab(word: str) -> str:
 #: vocab was built on ordinary Arabic: alef wasla comes back as <unk>, which
 #: would align to noise. Plain text round-trips through it exactly.
 _QURANIC_MARKS = re.compile(r"[ۖ-ۭ]")
+#: A word's opening يَـٰ -- every one in the mushaf is the vocative يَا -- with the
+#: maddah and the tatweel-and-fatha the next letter may carry (يَـٰٓـَٔادَمُ).
+_VOCATIVE = re.compile(r"^يَـٰٓ?(?:ـَ)?")
 
 
 def normalize_for_nemo(word: str) -> str:
@@ -204,7 +207,10 @@ def normalize_for_nemo(word: str) -> str:
     piece behind it: alef wasla (which decodes to <unk>), tatweel, superscript
     alef, and the waqf/sajda annotation marks.
     """
-    text = word.replace("ٱ", "ا")  # alef wasla -> plain alef
+    # The vocative: the mushaf writes يَـٰٓأَيُّهَا, the model hears and writes يَا أَيُّهَا.
+    # Without its alif the model had nowhere to put the يَ, and 74:1 began 18 s early.
+    text = _VOCATIVE.sub("يَا", word)
+    text = text.replace("ٱ", "ا")  # alef wasla -> plain alef
     text = _QURANIC_MARKS.sub("", text)  # waqf/sajda marks, small high letters
     # Tatweel, superscript alef, and maddah-above. The maddah matters: Uthmani
     # puts it on words like اقْتُلُوٓا۟ and فِىٓ, and leaving it in makes the

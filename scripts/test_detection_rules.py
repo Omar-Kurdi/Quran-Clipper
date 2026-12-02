@@ -11,7 +11,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "asr-service"))
 
-from app import detect  # noqa: E402
+from app import align, detect  # noqa: E402
 
 FAILED: list[str] = []
 
@@ -65,6 +65,25 @@ check(
     "and so is one whose surah opens with no letters",
     passed=detect.with_opening_letters(detect.SurahRange(55, 2, 9, 5), ayah_words).start_ayah == 2,
 )
+
+print("\na vocative -- the decoder's «يَا أَيُّهَا» is one word in the mushaf, يَـٰٓأَيُّهَا")
+# 74:1-3 as the mushaf writes them: Islam Subhi's Al-Muddaththir was detected from 74:2, its first ayah heard word for word and placed nowhere.
+MUDDATHTHIR = [detect.corpus.skeleton(w) for w in "يَـٰٓأَيُّهَا ٱلْمُدَّثِّرُ قُمْ فَأَنذِرْ وَرَبَّكَ فَكَبِّرْ".split()]
+TRIGRAMS: dict = {}
+for i in range(len(MUDDATHTHIR) - 2):
+    TRIGRAMS.setdefault(tuple(MUDDATHTHIR[i:i + 3]), []).append(i)
+found = detect.locate_phrase("يَا أَيُّهَا الْمُدَّثِّرُ", MUDDATHTHIR, TRIGRAMS)
+check("يَا أَيُّهَا الْمُدَّثِّرُ is found at 74:1, whole", passed=found == (0, 1, 1.0), detail=f"got {found}")
+found = detect.locate_phrase("يَا أَيُّهَا الْمُدَّثِّرُ قُمْ فَأَنذِرْ", MUDDATHTHIR, TRIGRAMS)
+check("and read on into 74:2 it starts there too", passed=found is not None and found[0] == 0 and found[2] == 1.0, detail=f"got {found}")
+
+print("\nthe vocative -- the mushaf's يَـٰ is spelled يَا for the model, as it hears and writes it")
+# Without the alif the model had nowhere to put يَ: Islam Subhi's 74:1 began 18 s early, over the audio before it.
+check("يَـٰٓأَيُّهَا is spelled يَاأَيُّهَا", passed=align.normalize_for_nemo("يَـٰٓأَيُّهَا") == "يَاأَيُّهَا", detail=align.normalize_for_nemo("يَـٰٓأَيُّهَا"))
+check("يَـٰقَوْمِ is spelled يَاقَوْمِ", passed=align.normalize_for_nemo("يَـٰقَوْمِ") == "يَاقَوْمِ", detail=align.normalize_for_nemo("يَـٰقَوْمِ"))
+check("يَـٰٓـَٔادَمُ is spelled يَاآدَمُ", passed=align.normalize_for_nemo("يَـٰٓـَٔادَمُ") == "يَاآدَمُ", detail=align.normalize_for_nemo("يَـٰٓـَٔادَمُ"))
+check("a word that only starts with يَـُٔ is not a vocative, and is spelled as before", passed=align.normalize_for_nemo("يَـُٔودُهُۥ") == "يَُودُهُ", detail=align.normalize_for_nemo("يَـُٔودُهُۥ"))
+check("nor is a ي elsewhere in a word", passed=align.normalize_for_nemo("ٱلرَّحْمَـٰنِ") == "الرَّحْمَنِ", detail=align.normalize_for_nemo("ٱلرَّحْمَـٰنِ"))
 
 print(f"\n{'FAILED: ' + ', '.join(FAILED) if FAILED else 'all checks passed'}")
 sys.exit(1 if FAILED else 0)

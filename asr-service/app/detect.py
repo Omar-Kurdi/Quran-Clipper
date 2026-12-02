@@ -109,6 +109,21 @@ class DetectedRange:
         }
 
 
+def _vocatives_joined(words: list[str]) -> list[str]:
+    """A decoded يَا joined to the word it calls, as the mushaf writes it (يَـٰٓأَيُّهَا) and the aligner reads it.
+
+    Apart, «يَا أَيُّهَا الْمُدَّثِّرُ» stood against one word in the text and was
+    located nowhere: Islam Subhi's Al-Muddaththir was detected from 74:2.
+    """
+    joined: list[str] = []
+    for word in words:
+        if joined and corpus.skeleton(joined[-1]) == "ي" and "ا" in joined[-1]:
+            joined[-1] += word
+        else:
+            joined.append(word)
+    return joined
+
+
 def locate_phrase(
     decoded: str,
     skeletons: list[str],
@@ -138,7 +153,7 @@ def locate_phrase(
     repeated phrase the best candidates fall in, so the right one is scored
     even when the phrase occurs in more places than `MAX_CANDIDATES`.
     """
-    tokens = [corpus.skeleton(token) for token in decoded.split()]
+    tokens = [corpus.skeleton(token) for token in _vocatives_joined(decoded.split())]
     tokens = [token for token in tokens if token]
     if not tokens:
         return None

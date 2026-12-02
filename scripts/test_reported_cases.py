@@ -209,5 +209,20 @@ if os.path.exists(ROOT + nisa):
 else:
     print("  SKIP  _12_1446_KBXCPn9ELUc_-198-520.mp3 is not in scripts/audio/")
 
+
+# Islam Subhi's Al-Muddaththir opens with 74:48-49 said as a preview, then the
+# basmala, then 74:1. The decoder heard يَا أَيُّهَا الْمُدَّثِّرُ word for word,
+# yet detection placed it nowhere -- the mushaf writes يَـٰٓأَيُّهَا as one word --
+# and with 74:1 in the text the aligner, spelling it يَأَيُّهَا, laid its first
+# word over the preview from 0.2 s.
+subhi = "scripts/audio/islam-subhi-074-0-60.mp3"
+if os.path.exists(ROOT + subhi):
+    first = [s for s in segs(subhi) if s.verse_key == "74:1"]
+    check("islam-subhi: 74:1 is captioned", bool(first), str([s.verse_key for s in segs(subhi)][:4]))
+    check("islam-subhi: 74:1 starts after the basmala, not over the preview (>= 14 s)",
+          bool(first) and first[0].start >= 14.0, str([(s.verse_key, round(s.start, 2)) for s in first]))
+else:
+    print("  SKIP  islam-subhi-074-0-60.mp3 is not in scripts/audio/")
+
 print(f"\n{'FAILED: '+', '.join(fails) if fails else 'all reported cases pass'}")
 sys.exit(1 if fails else 0)
