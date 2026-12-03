@@ -104,3 +104,17 @@ describe('splitFits', () => {
     expect(splitFits(split, { arabic: 10, belowArabic: 0, translation: room + 1 }, padding)).toEqual({ arabic: true, translation: false });
   });
 });
+
+describe('frameLayout, with nothing to show under the Arabic', () => {
+  it('draws the split layout as one centred card, with no empty card for the translation', () => {
+    const none = frameLayout('split', 1080, 1920, false);
+    expect(none.translation).toBeNull();
+    expect(none.text).toEqual(frameLayout('card', 1080, 1920).text);
+    expect(none.id).toBe('split');
+  });
+
+  it('leaves every layout as it is while there is something to show', () => {
+    expect(frameLayout('split', 1080, 1920, true)).toEqual(frameLayout('split', 1080, 1920));
+    expect(frameLayout('open', 1080, 1920, false)).toEqual(frameLayout('open', 1080, 1920));
+  });
+});

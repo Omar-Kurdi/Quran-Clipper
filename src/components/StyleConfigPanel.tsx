@@ -913,7 +913,7 @@ export const StyleConfigPanel: React.FC<StyleConfigPanelProps> = ({
         <PanelGroup id="size" title={t.style.textGroups.size}>
           <div className="flex flex-col">
             <SliderRow label={t.style.arabicFontSize} value={config.arabicFontSize} min={24} max={64} unit="px" onChange={v => updateConfig('arabicFontSize', v)} />
-            <SliderRow label={t.style.translationFontSize} value={config.translationFontSize} min={14} max={48} unit="px" onChange={v => updateConfig('translationFontSize', v)} />
+            <SliderRow label={t.style.translationFontSize} value={config.translationFontSize} min={14} max={64} unit="px" onChange={v => updateConfig('translationFontSize', v)} />
           </div>
         </PanelGroup>
         <PanelGroup id="ayah" title={t.style.textGroups.ayah}>

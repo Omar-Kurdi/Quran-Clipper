@@ -395,7 +395,10 @@ export const en = {
     noMatches: (query: string) => `Nothing matches “${query}”.`,
     rtlBadge: 'RTL',
     remove: (name: string) => `Remove ${name}`,
-    keepOne: 'At least one translation stays on the card — hide them with the Translation switch instead.',
+    keepOne: 'At least one translation stays chosen — for the Arabic only, turn off Show translations.',
+    show: 'Show translations',
+    showHint: 'Off: the card and the video show the Arabic only. The translations chosen are kept for when you turn it back on.',
+    hidden: 'Arabic only — no translation is shown.',
     atLimit: (max: number) => `${max} is the most that fits and still reads. Remove one first.`,
 
     panelLabel: 'Translations',

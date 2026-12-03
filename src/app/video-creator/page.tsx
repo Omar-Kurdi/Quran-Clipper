@@ -4658,6 +4658,8 @@ export default function VideoCreatorPage() {
                     ayahNumberAtEnd={placementOf(canvasConfig.ayahNumberPlacement) === 'end'}
                     translationIds={canvasConfig.translationIds?.length ? canvasConfig.translationIds : [DEFAULT_TRANSLATION_ID]}
                     onTranslationIds={ids => setCanvasConfig(prev => ({ ...prev, translationIds: ids }))}
+                    showTranslation={canvasConfig.showTranslation}
+                    onShowTranslation={on => setCanvasConfig(prev => ({ ...prev, showTranslation: on }))}
                     onTranslationText={edit.translationText}
                     tafsir={canvasConfig.showTafsir ? tafsir.texts : undefined}
                     onTafsirText={setTafsir}

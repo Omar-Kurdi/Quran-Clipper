@@ -65,6 +65,9 @@ interface InspectorProps {
    */
   translationIds: string[];
   onTranslationIds: (ids: string[]) => void;
+  /** Whether the card carries them at all, or the Arabic only (`showTranslation`). */
+  showTranslation?: boolean;
+  onShowTranslation?: (on: boolean) => void;
   /**
    * Edits one of the *additional* translations for this caption.
    *
@@ -103,7 +106,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   verses, index, isActive,
   onText, onVerseNumber, onRepeat, onToggleWord, onNudge, onReorder, onDuplicate, onDelete, onCutAudio, cutAudioBusy = false, cutAudioNote, onAdd,
   onSplit, onMerge, onChecked, currentTime, timeOrigin = 0, onSelect,
-  translationIds, onTranslationIds, onTranslationText,
+  translationIds, onTranslationIds, showTranslation, onShowTranslation, onTranslationText,
   translationFollowsWords, onTranslationFollowsWords, ayahNumberAtEnd = false,
   tafsir, onTafsirText
 }) => {
@@ -212,7 +215,7 @@ export const Inspector: React.FC<InspectorProps> = ({
     // the translation they want the captions built in.
     return (
       <div className="flex flex-col gap-4 p-4">
-        <TranslationChooser value={translationIds} onChange={onTranslationIds} />
+        <TranslationChooser value={translationIds} onChange={onTranslationIds} shown={showTranslation} onShown={onShowTranslation} />
         <p className="text-[13px] text-slate-400 text-center">{t.inspector.empty}</p>
       </div>
     );
@@ -269,7 +272,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           above a second row of chips. */}
       <WordPicker words={words} glyphs={glyphs} onToggleWord={onToggleWord} />
 
-      <TranslationChooser value={translationIds} onChange={onTranslationIds} />
+      <TranslationChooser value={translationIds} onChange={onTranslationIds} shown={showTranslation} onShown={onShowTranslation} />
 
       {/* A box for every translation on the card, resolved through the same
           function the canvas draws with -- so the box and the video cannot

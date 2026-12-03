@@ -76,9 +76,11 @@ export function asFrameLayout(value: unknown): FrameLayoutId {
   return FRAME_LAYOUTS.includes(value as FrameLayoutId) ? (value as FrameLayoutId) : DEFAULT_FRAME_LAYOUT;
 }
 
-export function frameLayout(id: unknown, width: number, height: number): FrameLayout {
+export function frameLayout(id: unknown, width: number, height: number, underArabic = true): FrameLayout {
   const layout = asFrameLayout(id);
-  const shape = SHAPES[layout];
+  // Nothing to show under the Arabic -- translations off, no tafsir -- and the
+  // split's second card would be drawn empty: it is one card, centred, instead.
+  const shape = !underArabic && SHAPES[layout].translation ? SHAPES.card : SHAPES[layout];
   return {
     id: layout,
     text: toBox(shape.text, width, height),

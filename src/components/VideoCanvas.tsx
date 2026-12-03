@@ -1062,7 +1062,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
       }
 
       const goldAccent = config.accentColor || '#b8c7dc';
-      const arrangement = frameLayout(config.layout, width, height);
+      const arrangement = frameLayout(config.layout, width, height, config.showTranslation || config.showTafsir === true);
 
       // 3. Audio waveform
       //
@@ -1214,8 +1214,10 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
         // Ayah numeral, the gap around the divider, and the room under it. The
         // split layout has neither under the Arabic: its numeral sits in the gap
         // between the two cards, where it joins them rather than leaving the
-        // Arabic card with a numeral and an empty stretch beneath it.
-        const belowArabic = translationBox ? 0 : placement === 'between' ? ayahFontSize + 48 : 48;
+        // Arabic card with a numeral and an empty stretch beneath it. With no
+        // translation there is no divider either, nor room for one: the Arabic
+        // alone sits in the middle of the card.
+        const belowArabic = translationBox ? 0 : (placement === 'between' ? ayahFontSize : 0) + (withTranslation ? 48 : 0);
         const cardPadding = 40;
 
         /**
@@ -1455,17 +1457,19 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
             ctx.fillText(numeral, width / 2, y);
             y += ayahFontSize;
           }
-          y += 24;
-
-          ctx.strokeStyle = goldAccent;
-          ctx.globalAlpha = layer.opacity * 0.4;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(width / 2 - 120, y);
-          ctx.lineTo(width / 2 + 120, y);
-          ctx.stroke();
-          ctx.globalAlpha = layer.opacity;
-          y += 24;
+          // The divider parts the Arabic from a translation: with none, there is nothing to part.
+          if (withTranslation) {
+            y += 24;
+            ctx.strokeStyle = goldAccent;
+            ctx.globalAlpha = layer.opacity * 0.4;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(width / 2 - 120, y);
+            ctx.lineTo(width / 2 + 120, y);
+            ctx.stroke();
+            ctx.globalAlpha = layer.opacity;
+            y += 24;
+          }
         }
 
         if (withTranslation) {

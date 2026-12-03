@@ -5,6 +5,7 @@ import { Languages } from 'lucide-react';
 import { selectedOptions, knownTranslationName } from '@/lib/translations';
 import { useTranslationCatalogue } from '@/hooks/useTranslationCatalogue';
 import { TranslationPicker } from './TranslationPicker';
+import { SwitchRow } from './CompactRow';
 import { useT } from './LocaleProvider';
 
 /**
@@ -16,9 +17,12 @@ import { useT } from './LocaleProvider';
  *
  * In the Captions tab, right above the boxes it fills, because that is where
  * a caption's translation is read and corrected. It says it applies to every
- * caption, so it does not read as a setting of the one on screen.
+ * caption, so it does not read as a setting of the one on screen. Its switch
+ * is Style's Translation switch, here too: Arabic only was there to find only.
  */
-export const TranslationChooser: React.FC<{ value: string[]; onChange: (ids: string[]) => void }> = ({ value, onChange }) => {
+export const TranslationChooser: React.FC<{
+  value: string[]; onChange: (ids: string[]) => void; shown?: boolean; onShown?: (on: boolean) => void;
+}> = ({ value, onChange, shown = true, onShown }) => {
   const t = useT();
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const { options: catalogue } = useTranslationCatalogue(isPickerOpen);
@@ -38,7 +42,9 @@ export const TranslationChooser: React.FC<{ value: string[]; onChange: (ids: str
           {t.translations.change}
         </button>
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      {onShown && <SwitchRow label={t.translations.show} hint={t.translations.showHint} checked={shown} onChange={onShown} />}
+      {!shown && <p className="text-xs text-slate-400">{t.translations.hidden}</p>}
+      <div className={`flex flex-wrap gap-1.5 ${shown ? '' : 'opacity-40'}`}>
         {chosen.map((option, position) => (
           <span
             key={option.id}
