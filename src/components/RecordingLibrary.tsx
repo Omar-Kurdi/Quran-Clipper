@@ -3,7 +3,7 @@
 import React from 'react';
 import { Check, HardDrive, ListChecks, Mic, Plus, Trash2 } from 'lucide-react';
 import { clipColour } from '@/lib/clipColours';
-import { libraryOf, type ExportedClip, type LibraryClip, type LibraryProject, type LibraryRecording } from '@/lib/projectLibrary';
+import { clipSurahName, libraryOf, type ExportedClip, type LibraryClip, type LibraryProject, type LibraryRecording } from '@/lib/projectLibrary';
 import { projectLength } from '@/lib/projectSearch';
 import { formatStamp } from '@/lib/stamp';
 import { useLocale, useT } from './LocaleProvider';
@@ -169,7 +169,7 @@ const RecordingRow: React.FC<{
         <SurahCoverage recording={recording} />
         <div className="flex gap-2.5 overflow-x-auto pb-1">
           {recording.clips.map(clip => (
-            <ClipCard key={`${clip.projectId}:${clip.clipId}`} clip={clip} surahArabic={recording.surahNameArabic} size="small"
+            <ClipCard key={`${clip.projectId}:${clip.clipId}`} clip={clip} surahArabic={clipSurahName(clip, recording).arabic} size="small"
               onOpen={() => onOpen({ project: projectOf(clip), clipId: clip.clipId })}
               // A clip of an upload that is a project of its own; not a window of the old layout, nor a reciter's passage.
               onRemove={onRemoveClip && recording.kind === 'upload' && clip.clipId === null ? () => onRemoveClip(clip) : undefined} />
@@ -275,8 +275,8 @@ export const RecordingLibrary: React.FC<RecordingLibraryProps> = ({ projects, do
           <h4 className="font-display text-2xl text-slate-100 mb-3">{t.library.latest}</h4>
           <div className="flex gap-3 overflow-x-auto pb-1">
             {latestClips.slice(0, 10).map(clip => (
-              <ClipCard key={`${clip.projectId}:${clip.clipId}`} clip={clip} surahArabic={clip.recording.surahNameArabic} size="large"
-                caption={clip.recording.surahNameEnglish}
+              <ClipCard key={`${clip.projectId}:${clip.clipId}`} clip={clip} surahArabic={clipSurahName(clip, clip.recording).arabic} size="large"
+                caption={clipSurahName(clip, clip.recording).english}
                 onOpen={() => onOpen({ project: clip.recording.projects.find(p => p.id === clip.projectId) ?? clip.recording.project, clipId: clip.clipId })} />
             ))}
           </div>

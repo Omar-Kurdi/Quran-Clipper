@@ -222,6 +222,16 @@ export function asLibraryProjects(rows: unknown[]): LibraryProject[] {
   });
 }
 
+/**
+ * The surah a clip's card names: its own, not its recording's. A recording of
+ * several surahs (a night prayer's) holds clips of each, and one named wrongly
+ * named every clip under it -- Ali 'Imran's three clips all read "Al-Fatihah".
+ */
+export function clipSurahName(clip: Pick<LibraryClip, 'surahNumber'>, recording: Pick<LibraryRecording, 'surahNumber' | 'surahNameEnglish' | 'surahNameArabic'>): { english: string; arabic: string } {
+  const own = clip.surahNumber !== recording.surahNumber ? SURAHS_LIST.find(each => each.number === clip.surahNumber) : undefined;
+  return own ? { english: own.nameEnglish, arabic: own.nameArabic } : { english: recording.surahNameEnglish, arabic: recording.surahNameArabic };
+}
+
 /** A clip's ayahs for its tab, as `3:14–15`; '' while it has no captions. */
 export function clipTabLabel(clip: Pick<LibraryProject, 'surahNumber' | 'ayahStart' | 'ayahEnd' | 'versesJson'>): string {
   if (!Array.isArray(clip.versesJson) || !clip.versesJson.length) return '';

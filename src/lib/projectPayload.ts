@@ -74,21 +74,26 @@ export const surahOfMap = (map: { verseKey?: string }[]) => {
 
 /**
  * What a project is named by: `timelinePassage`, and where the timeline holds
- * several surahs -- a night prayer's recording -- the first one heard, with
- * its lowest to highest ayah. A recording detected as Al-Fatihah kept that
- * name after the Fatihah was trimmed off it, because two surahs left on the
- * timeline fell back to the request.
+ * several surahs -- a night prayer's recording -- the one most of its captions
+ * hold (the first heard of those holding as many), with its lowest to highest
+ * ayah. A recording detected as Al-Fatihah kept that name after the Fatihah
+ * was trimmed off it; and named by the first surah heard, an Ali 'Imran whose
+ * opening was mis-captioned 1:1-7 was "Al-Fatihah" for 7 captions of 500.
  */
 export function namedPassage(
   verses: { verseKey?: string; startTime?: number }[], requested: { surahNumber: number; start: number; end: number }
 ): { surahNumber: number; start: number; end: number } {
   const passage = timelinePassage(verses, requested);
   if (passage !== requested) return passage;
-  const first = [...verses]
+  const heard = [...verses]
     .filter(verse => /^\d+:\d+$/.test(verse.verseKey || ''))
-    .sort((a, b) => (a.startTime ?? 0) - (b.startTime ?? 0))[0];
-  if (!first) return requested;
-  const surah = (first.verseKey || '').split(':')[0];
+    .sort((a, b) => (a.startTime ?? 0) - (b.startTime ?? 0))
+    .map(verse => (verse.verseKey || '').split(':')[0]);
+  if (!heard.length) return requested;
+  const held = new Map<string, number>();
+  for (const surah of heard) held.set(surah, (held.get(surah) ?? 0) + 1);
+  // Map keeps the order surahs were first heard in, so a tie goes to the first.
+  const surah = [...held].reduce((best, each) => (each[1] > best[1] ? each : best))[0];
   return timelinePassage(verses.filter(verse => (verse.verseKey || '').split(':')[0] === surah), requested);
 }
 

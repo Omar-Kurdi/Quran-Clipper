@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { asLibraryProjects, clipTabLabel, familyOf, libraryOf, recordingCount, type LibraryProject } from './projectLibrary';
+import { asLibraryProjects, clipSurahName, clipTabLabel, familyOf, libraryOf, recordingCount, type LibraryProject } from './projectLibrary';
 
 const verses = [
   { verseKey: '2:201', startTime: 0, endTime: 10 },
@@ -220,5 +220,18 @@ describe('asLibraryProjects and clipTabLabel', () => {
     expect(clipTabLabel({ surahNumber: 3, ayahStart: 14, ayahEnd: 15, versesJson: [{}] })).toBe('3:14–15');
     expect(clipTabLabel({ surahNumber: 3, ayahStart: 30, ayahEnd: 30, versesJson: [{}] })).toBe('3:30');
     expect(clipTabLabel({ surahNumber: 3, ayahStart: 1, ayahEnd: 7, versesJson: [] })).toBe('');
+  });
+});
+
+describe('clipSurahName', () => {
+  const recording = { surahNumber: 1, surahNameEnglish: 'Al-Fatihah', surahNameArabic: 'الفاتحة' };
+
+  it("names a clip by its own surah where it differs from its recording's", () => {
+    // The bug this pins: Ali 'Imran's clips under a recording named Al-Fatihah all read "الفاتحة".
+    expect(clipSurahName({ surahNumber: 3 }, recording)).toEqual({ english: "Ali 'Imran", arabic: 'آل عمران' });
+  });
+
+  it("keeps the recording's names where the clip is of the same surah", () => {
+    expect(clipSurahName({ surahNumber: 1 }, recording)).toEqual({ english: 'Al-Fatihah', arabic: 'الفاتحة' });
   });
 });

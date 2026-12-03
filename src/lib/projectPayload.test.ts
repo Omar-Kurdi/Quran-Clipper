@@ -138,6 +138,20 @@ describe('namedPassage', () => {
     expect(namedPassage(left, asked)).toEqual({ surahNumber: 4, start: 148, end: 176 });
   });
 
+  it('names it by the surah most of its captions hold, not a few heard first', () => {
+    // The bug this pins: Ali 'Imran with its opening mis-captioned 1:1-7 was named "Al-Fatihah (1:1-7)", and so were its clips' cards.
+    const map = [
+      ...[1, 2, 3, 4, 5, 6, 7].map((ayah, i) => ({ verseKey: `1:${ayah}`, startTime: i * 4 })),
+      ...Array.from({ length: 20 }, (_, i) => ({ verseKey: `3:${i + 4}`, startTime: 40 + i * 10 })),
+    ];
+    expect(namedPassage(map, asked)).toEqual({ surahNumber: 3, start: 4, end: 23 });
+  });
+
+  it('takes the first one heard where two surahs hold as many captions', () => {
+    const even = [{ verseKey: '5:1', startTime: 90 }, { verseKey: '4:150', startTime: 0 }, { verseKey: '4:151', startTime: 10 }, { verseKey: '5:2', startTime: 99 }];
+    expect(namedPassage(even, asked)).toEqual({ surahNumber: 4, start: 150, end: 151 });
+  });
+
   it('is the timeline\'s one surah where it holds one, and the request where it holds none', () => {
     expect(namedPassage([{ verseKey: '4:150' }, { verseKey: '4:152' }], asked)).toEqual({ surahNumber: 4, start: 150, end: 152 });
     expect(namedPassage([{ verseKey: 'basmala' }], asked)).toBe(asked);
