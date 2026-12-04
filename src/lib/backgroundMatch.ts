@@ -33,12 +33,74 @@ export const NEAREST = 4;
 export const LENGTH_MARGIN_SEC = 2;
 
 /**
- * What is searched for: calm footage, of places and skies rather than people.
- * A few are asked each time, so a run of matches does not draw from one theme.
+ * What is searched for: calm footage of places and skies, worded so a search
+ * cannot read it as people. A few are asked each time, so a run of matches
+ * does not draw from one theme. "stars" once found a performer for Al-Fatihah:
+ * a word with another meaning is never a theme, and every result is still held
+ * to `isScenery`, as wording narrows a search but does not filter it.
  */
 export const BACKGROUND_QUERIES = [
-  'clouds', 'night sky', 'stars', 'ocean waves', 'mountains', 'desert', 'forest', 'waterfall', 'sunset', 'mosque'
+  'clouds timelapse', 'night sky timelapse', 'milky way galaxy', 'ocean waves aerial', 'mountain landscape aerial',
+  'desert sand dunes', 'forest aerial drone', 'waterfall nature', 'sunset sky clouds', 'mosque exterior architecture'
 ];
+
+/**
+ * Words in a Pexels page name that say a person is in it -- or a body, a face,
+ * a performance -- which no background behind the Quran may show.
+ */
+const PEOPLE_WORDS = new Set([
+  'woman', 'women', 'man', 'men', 'girl', 'girls', 'boy', 'boys', 'person', 'people', 'persons', 'lady', 'ladies',
+  'guy', 'guys', 'child', 'children', 'kid', 'kids', 'baby', 'babies', 'teen', 'teenager', 'teenagers', 'human', 'humans',
+  'female', 'male', 'she', 'her', 'he', 'his', 'him', 'they', 'mother', 'father', 'son', 'daughter', 'wife', 'husband',
+  'bride', 'groom', 'couple', 'family', 'friend', 'friends', 'crowd', 'crowds', 'tourist', 'tourists', 'pilgrim', 'pilgrims',
+  'worker', 'workers', 'student', 'students', 'businessman', 'businesswoman', 'model', 'models', 'actor', 'actress',
+  'singer', 'singers', 'singing', 'sings', 'sing', 'dancer', 'dancers', 'dancing', 'dance', 'dances', 'performer',
+  'performers', 'performing', 'performance', 'drag', 'queen', 'king', 'diva', 'celebrity', 'musician', 'band', 'concert',
+  'stage', 'dj', 'microphone', 'guitar', 'piano', 'drummer', 'party', 'club', 'nightclub', 'wedding',
+  'face', 'faces', 'portrait', 'selfie', 'body', 'bodies', 'hand', 'hands', 'finger', 'fingers', 'arm', 'arms', 'leg',
+  'legs', 'foot', 'feet', 'hair', 'lips', 'eye', 'eyes', 'skin', 'silhouette', 'silhouettes', 'shadow',
+  'dress', 'dresses', 'fashion', 'makeup', 'bikini', 'swimsuit', 'lingerie', 'nude', 'naked', 'sexy', 'kiss', 'kissing',
+  'wine', 'beer', 'cocktail', 'alcohol', 'drinking', 'smoking', 'cigarette',
+  'hiker', 'hiking', 'surfer', 'surfing', 'swimmer', 'swimming', 'runner', 'running', 'walking', 'walks', 'yoga',
+  'fitness', 'workout', 'sitting', 'standing', 'lying', 'posing', 'praying', 'prayer', 'worshipper', 'worshippers',
+  // Figures, and what someone is riding or driving.
+  'statue', 'statues', 'sculpture', 'sculptures', 'mannequin', 'doll', 'figure', 'figures', 'silhouetted',
+  'adventure', 'adventurer', 'ride', 'rides', 'riding', 'rider', 'riders', 'driving', 'driver', 'atv', 'sandboarding',
+  'fishing', 'fisherman', 'fishermen', 'camping', 'camper', 'climber', 'climbing', 'skier', 'skiing', 'cyclist',
+  'biker', 'kayak', 'kayaking', 'sailor', 'traveler', 'traveller', 'travelers', 'market', 'festival', 'player', 'players',
+  'car', 'cars', 'suv', 'truck', 'tractor', 'traffic', 'vehicle', 'vehicles', 'motorcycle', 'bicycle', 'bike',
+  // Animals have faces too.
+  'animal', 'animals', 'camel', 'camels', 'caravan', 'horse', 'horses', 'dog', 'dogs', 'cat', 'cats', 'cow', 'cows',
+  'sheep', 'goat', 'goats', 'deer', 'bird', 'birds', 'eagle', 'fish', 'whale', 'dolphin', 'dolphins', 'monkey', 'lion',
+  // Words or pictures over the footage: a book's cover, a sign, a poster.
+  'book', 'cover', 'title', 'caption', 'poster', 'text', 'logo', 'sign', 'signs', 'flag', 'advertisement', 'billboard',
+  'phone', 'screen', 'laptop', 'computer', 'television', 'tv',
+]);
+
+/** Words that say what a background is meant to show: a page name with none of them is not taken on trust. */
+const SCENERY_WORDS = new Set([
+  'sky', 'skies', 'cloud', 'clouds', 'cloudy', 'night', 'star', 'starry', 'galaxy', 'milky', 'way', 'moon', 'moonlight',
+  'sunset', 'sunrise', 'sun', 'dusk', 'dawn', 'horizon', 'timelapse', 'aerial', 'drone', 'landscape', 'nature', 'scenery',
+  'ocean', 'sea', 'wave', 'waves', 'beach', 'shore', 'coast', 'water', 'lake', 'river', 'waterfall', 'waterfalls',
+  'mountain', 'mountains', 'hill', 'hills', 'valley', 'canyon', 'cliff', 'cliffs', 'rock', 'rocks', 'desert', 'dune',
+  'dunes', 'sand', 'forest', 'forests', 'tree', 'trees', 'woods', 'jungle', 'field', 'fields', 'meadow', 'grass',
+  'snow', 'snowy', 'rain', 'fog', 'foggy', 'mist', 'misty', 'mosque', 'mosques', 'minaret', 'minarets', 'dome', 'domes',
+  'architecture', 'building', 'city', 'cityscape', 'skyline',
+]);
+
+/**
+ * Whether a Pexels result may be a background, read from its page name
+ * (`https://www.pexels.com/video/aerial-view-of-mountains-1234567/`): it must
+ * say it shows scenery and must not mention a person, a body or a performance.
+ * A result with no name at all is not taken on trust either.
+ */
+export function isScenery(pageUrl: string | undefined): boolean {
+  const slug = /\/video\/([^/]+)\/?$/.exec(pageUrl ?? '')?.[1] ?? '';
+  const words = slug.toLowerCase().split('-').filter(word => /^[a-z]+$/.test(word));
+  if (!words.length) return false;
+  if (words.some(word => PEOPLE_WORDS.has(word))) return false;
+  return words.some(word => SCENERY_WORDS.has(word));
+}
 
 /** The longest a Short, a Reel or a TikTok made here runs: what a tall or square frame is ever exported at, at once. */
 export const MAX_SHORT_SEC = 180;

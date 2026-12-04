@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { BACKGROUND_QUERIES, chooseBackground, leastLength, sample, type BackgroundCandidate } from '@/lib/backgroundMatch';
+import { BACKGROUND_QUERIES, chooseBackground, isScenery, leastLength, sample, type BackgroundCandidate } from '@/lib/backgroundMatch';
 import { pickVideoFile, type PexelsVideoFile } from '@/lib/pexelsVideo';
 
 /**
@@ -18,7 +18,7 @@ const LONG_LOOP_SEC = 120;
 const KEEP_MS = 6 * 60 * 60 * 1000;
 const kept = new Map<string, { at: number; videos: BackgroundCandidate[] }>();
 
-type PexelsVideo = { duration?: number; user?: { name?: string }; video_files?: PexelsVideoFile[] };
+type PexelsVideo = { url?: string; duration?: number; user?: { name?: string }; video_files?: PexelsVideoFile[] };
 
 async function search(apiKey: string, query: string, orientation: string, least: number): Promise<BackgroundCandidate[]> {
   // Asked in steps of a quarter-minute, rounded down, so clips of near lengths share a search;
@@ -34,7 +34,8 @@ async function search(apiKey: string, query: string, orientation: string, least:
   });
   if (!res.ok) throw new Error(`Pexels returned ${res.status}`);
   const data = await res.json();
-  const videos = ((data?.videos || []) as PexelsVideo[]).flatMap(video => {
+  // Only what its page name says is scenery, with no person in it (`isScenery`): never a search result unread.
+  const videos = ((data?.videos || []) as PexelsVideo[]).filter(video => isScenery(video.url)).flatMap(video => {
     const url = pickVideoFile(video.video_files || []);
     return url && video.duration ? [{ url, seconds: video.duration, credit: video.user?.name }] : [];
   });

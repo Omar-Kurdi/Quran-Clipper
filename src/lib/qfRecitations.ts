@@ -78,8 +78,9 @@ export function readyChapterSurahs(): Record<string, number[]> | undefined {
   const ready: Record<string, number[]> = {};
   for (const reciter of QF_RECITERS) {
     if (!reciter.chapterId) continue;
-    let files: string[] = [];
-    try { files = readdirSync(path.join(audioDir(), folderOf(reciter))); } catch { /* none cut yet */ }
+    const folder = path.join(audioDir(), folderOf(reciter));
+    // No folder: nothing of this reciter's has been cut here yet.
+    const files = existsSync(folder) ? readdirSync(folder) : [];
     ready[reciter.id] = files.flatMap(file => /^(\d{3})\.json$/.exec(file)?.[1] ?? []).map(Number).sort((a, b) => a - b);
   }
   return ready;

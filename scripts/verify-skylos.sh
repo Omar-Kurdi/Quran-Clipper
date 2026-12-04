@@ -88,6 +88,13 @@ for candidate in ".venv/bin/skylos" "${SKYLOS:-}" "skylos"; do
     SKY_DIAG+=("$candidate -- not found")
     continue
   fi
+  # Found is not enough: a .venv carried over from another machine kept its
+  # skylos script while its interpreter was gone, crashed on every scan, and
+  # the gate read the empty result as no findings -- "passed" four times.
+  if ! "$candidate" --version >/dev/null 2>&1; then
+    SKY_DIAG+=("$candidate -- found, but does not run")
+    continue
+  fi
   SKY="$candidate"
   break
 done
@@ -127,6 +134,10 @@ printf '  scanning   ... '
 
 "$SKY" . -a --no-upload --baseline --format concise >"$LOG" 2>&1
 echo "done"
+# A scan that crashed found nothing, which is not the same as finding nothing.
+if grep -q '^Traceback (most recent call last):' "$LOG"; then
+  fail "Skylos crashed during the scan, so this check did not run -- see $LOG."
+fi
 
 # One scan, three verdicts: dependency findings are advisory, accepted ones are
 # named in a committed file, everything else blocks.
