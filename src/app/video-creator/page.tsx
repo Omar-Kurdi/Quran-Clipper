@@ -113,6 +113,7 @@ import {
   FONT_ARABIC_DEFAULT,
   resolveArabicFont
 } from '@/lib/quranData';
+import { offeredReciters, reciterReady } from '@/lib/reciterAvailability';
 import { canDrawAsMushaf, withGlyphs, withIndopak } from '@/lib/mushafFonts';
 import { needsContentSync } from '@/lib/contentSyncAge';
 import { applyContentSync } from '@/lib/contentSyncCore';
@@ -4468,18 +4469,25 @@ export default function VideoCreatorPage() {
                   >
                     {(() => {
                       // A project saved with a reciter since hidden still shows who it is.
+                      // On a public studio, a chapter reciter with no surah cut there is not listed at all (`offeredReciters`).
+                      const offered = offeredReciters(listedReciters(), studio.readySurahs);
                       const groups = reciterGroups([
-                        ...listedReciters(),
-                        ...RECITERS.filter(r => r.id === selectedReciter && !listedReciters().includes(r)),
+                        ...offered,
+                        ...RECITERS.filter(r => r.id === selectedReciter && !offered.includes(r)),
                       ], favouriteReciterIds, recentReciterIds);
                       // An option's value appears once in a select, so a starred
                       // reciter is listed under its group and not again below.
                       const shortcut = new Set([...groups.favourites, ...groups.recent].map(r => r.id));
-                      const options = (reciters: typeof groups.all) => reciters.map(r => (
-                        <option key={r.id} value={r.id}>
-                          {locale === 'ar' ? `${r.arabicName} — ${r.name}` : `${r.name} — ${r.arabicName}`}
-                        </option>
-                      ));
+                      // One not ready for this surah on this studio is shown, greyed, saying so -- not offered and then refused on Load.
+                      const options = (reciters: typeof groups.all) => reciters.map(r => {
+                        const ready = reciterReady(r, selectedSurah, studio.readySurahs);
+                        return (
+                          <option key={r.id} value={r.id} disabled={!ready && r.id !== selectedReciter}>
+                            {locale === 'ar' ? `${r.arabicName} — ${r.name}` : `${r.name} — ${r.arabicName}`}
+                            {ready ? '' : ` (${t.source.reciterNotReady})`}
+                          </option>
+                        );
+                      });
                       if (!shortcut.size) return options(groups.all);
                       return (
                         <>

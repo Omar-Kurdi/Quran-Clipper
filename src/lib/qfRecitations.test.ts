@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
-import { qfPassage, qfPassageOf, qfPassageUrl } from './qfRecitations';
+import { qfPassage, qfPassageOf, qfPassageUrl, readyChapterSurahs } from './qfRecitations';
 
 describe('qfPassageUrl and qfPassageOf', () => {
   it('names a passage and reads it back, from any origin', () => {
@@ -109,6 +109,20 @@ describe('a chapter reciter on a public studio', () => {
   it('says a refused surah is not offered', async () => {
     writeFileSync(path.join(dir, 'c159', '005.rejected.json'), '{}');
     await expect(qfPassage('qfc-159', 5, 1, 3)).rejects.toThrow(/could not be cut ayah by ayah exactly/);
+  });
+
+  it('lists the surahs each chapter reciter has ready, so only those are offered', () => {
+    for (const file of ['112.json', '001.json', '005.rejected.json', '112001.mp3']) writeFileSync(path.join(dir, 'c159', file), '{}');
+    const ready = readyChapterSurahs();
+    expect(ready?.['qfc-159']).toEqual([1, 112]);
+    // Abdullah Ali Jabir, with nothing cut on this server, has nothing ready.
+    expect(ready?.['qfc-158']).toEqual([]);
+    expect(ready && Object.keys(ready).every(id => id.startsWith('qfc-'))).toBe(true);
+  });
+
+  it('lists nothing on a personal studio, which cuts a surah when it is first used', () => {
+    process.env.STUDIO_MODE = 'personal';
+    expect(readyChapterSurahs()).toBeUndefined();
   });
 });
 

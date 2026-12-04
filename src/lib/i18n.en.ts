@@ -253,6 +253,7 @@ export const en = {
     favouriteReciters: 'Favourites',
     recentReciters: 'Used lately',
     allReciters: 'All reciters',
+    reciterNotReady: 'not available for this surah here',
     reciterTimed: 'timed',
     reciterTimedTitle: 'Ayah boundaries for this reciter come from the recording',
     reciterStyles: {

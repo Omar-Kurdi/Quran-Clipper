@@ -251,6 +251,7 @@ export const ar: Dictionary = {
     favouriteReciters: 'المفضّلون',
     recentReciters: 'استُخدموا مؤخرًا',
     allReciters: 'كل القرّاء',
+    reciterNotReady: 'غير متاح لهذه السورة هنا',
     reciterTimed: 'موقوت',
     reciterTimedTitle: 'حدود الآيات لهذا القارئ مأخوذة من التسجيل نفسه',
     reciterStyles: {

@@ -14,7 +14,7 @@
  */
 
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -66,6 +66,24 @@ export const qfReciter = (id: string): QfReciter | undefined => QF_RECITERS.find
 
 /** A reciter's folder of ayah files: its recitation id, or `c` and its chapter-reciter id (QF numbers the two apart). */
 const folderOf = (reciter: QfReciter) => (reciter.chapterId ? `c${reciter.chapterId}` : String(reciter.qfId));
+
+/**
+ * On a public studio, the surahs each chapter reciter has cut and ready, by
+ * reciter id: it never cuts one on a visitor's request (`chapter`), so the
+ * studio offers a chapter reciter only for these. Undefined on a personal
+ * studio, which cuts a surah the first time it is used.
+ */
+export function readyChapterSurahs(): Record<string, number[]> | undefined {
+  if (studioMode() !== 'public') return undefined;
+  const ready: Record<string, number[]> = {};
+  for (const reciter of QF_RECITERS) {
+    if (!reciter.chapterId) continue;
+    let files: string[] = [];
+    try { files = readdirSync(path.join(audioDir(), folderOf(reciter))); } catch { /* none cut yet */ }
+    ready[reciter.id] = files.flatMap(file => /^(\d{3})\.json$/.exec(file)?.[1] ?? []).map(Number).sort((a, b) => a - b);
+  }
+  return ready;
+}
 
 /** A surah of a chapter reciter that could not be cut ayah by ayah exactly, and so is not offered. */
 export class QfSurahUnavailable extends Error {}
