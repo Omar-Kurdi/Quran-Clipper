@@ -8,7 +8,7 @@ describe('qfPassageUrl and qfPassageOf', () => {
   it('names a passage and reads it back, from any origin', () => {
     const url = qfPassageUrl('qf-4', 12, 46, 47);
     expect(qfPassageOf(url)).toEqual({ reciterId: 'qf-4', surah: 12, start: 46, end: 47 });
-    expect(qfPassageOf(`https://quran.okurdi.com${url}`)?.reciterId).toBe('qf-4');
+    expect(qfPassageOf(`https://quran.furqanlabs.com${url}`)?.reciterId).toBe('qf-4');
   });
 
   it('reads nothing else: an excluded or unknown reciter, a range out of order, another path', () => {
