@@ -5,6 +5,7 @@ import type { Locale } from '@/lib/i18n';
  * languages. Every statement about data here describes what the code does --
  * keep them true together: an upload's handling is `asr-service/app/audio.py`
  * and `regroup.py`, YouTube's is `youtubeUpload.ts` and `youtubeVault.ts`,
+ * TikTok's is `tiktokVault.ts`, `tiktokRoute.ts` and `/api/tiktok`,
  * the cookies are `LOCALE_COOKIE`, `VAULT_COOKIE` and the middleware's, the
  * export count is `exportCounts.ts`.
  *
@@ -26,12 +27,14 @@ export interface LegalDocument {
   governs?: string;
 }
 
-export const UPDATED = { en: '15 October 2026', ar: '١٥ أكتوبر ٢٠٢٦' };
+export const UPDATED = { en: '4 December 2026', ar: '٤ ديسمبر ٢٠٢٦' };
 
 const GOOGLE_PRIVACY = 'https://policies.google.com/privacy';
 const YOUTUBE_TERMS = 'https://www.youtube.com/t/terms';
 const GOOGLE_PERMISSIONS = 'https://myaccount.google.com/permissions';
 const USER_DATA_POLICY = 'https://developers.google.com/terms/api-services-user-data-policy';
+const TIKTOK_TERMS = 'https://www.tiktok.com/legal/page/row/terms-of-service/en';
+const TIKTOK_PRIVACY = 'https://www.tiktok.com/legal/page/row/privacy-policy/en';
 const LICENSE = 'https://github.com/Omar-Kurdi/Quran-Clipper/blob/main/LICENSE';
 
 export const PRIVACY: Record<Locale, LegalDocument> = {
@@ -50,6 +53,7 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
           'Your projects are kept in your own browser, and your videos are made in your browser.',
           'A recording of your own is sent to our server only to time it, and it is not stored.',
           'If you post to YouTube, the studio can upload videos to your channel and do nothing else with your Google account.',
+          'If you send a video to TikTok, the studio can put it in your TikTok drafts and do nothing else with your TikTok account.',
         ],
       },
       {
@@ -77,6 +81,8 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
         list: [
           '`qc-lang`: the language you chose. Kept for a year.',
           '`qc_youtube`: only if you stay signed in to YouTube. Your encrypted Google sign-in, sent only to the studio’s YouTube routes. Kept for a year from its last use, or until you disconnect.',
+          '`qc_tiktok`: only if you sign in to TikTok. Your encrypted TikTok sign-in, sent only to the studio’s TikTok routes. Kept as long as TikTok lets the sign-in last (about six months), or until you disconnect.',
+          '`qc_tiktok_state`: for ten minutes while you sign in to TikTok, to check that the answer is to your own sign-in.',
           '`studio_token`: only on a private studio protected by its owner’s password.',
           '`stats_token`: only for the studio’s owner, to open the export counts.',
         ],
@@ -93,6 +99,17 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
         ],
       },
       {
+        heading: 'TikTok',
+        paragraphs: [
+          'Sending a video to TikTok is optional. If you choose it, you sign in with TikTok and grant the studio two permissions: `user.info.basic`, which TikTok requires for any sign-in, and `video.upload`, to put a video in your TikTok drafts. The studio does not read your profile, your followers, your videos or your messages, and it cannot publish, change or delete anything on your account.',
+          'How it is used. Only to send the video you chose to your TikTok inbox as a draft, when you press the button. Nothing is posted: you finish the draft in the TikTok app, write its caption there and decide whether to post it. The video passes through our server on its way to TikTok, in pieces held in memory only as long as it takes to pass each one on; it is never stored.',
+          'How it is kept. TikTok gives our server an access token and a refresh token, which it encrypts (AES-256-GCM) and returns to your browser in a cookie only our server can read. Our server keeps no copy; it can use them only when your browser sends them to make an upload you asked for.',
+          'How it is shared. It is not. Your TikTok data is not sold, not shared with anyone, not used for advertising and not used to train any AI model.',
+          'How to remove it. Choose Disconnect in the studio’s TikTok panel: the studio revokes its access with TikTok and deletes the cookie. You can also remove the studio’s access at any time in the TikTok app’s settings, among the apps connected to your account.',
+          'Sending uses TikTok’s Login Kit and Content Posting API. By sending a video to TikTok you agree to the [TikTok Terms of Service](' + TIKTOK_TERMS + '), and TikTok’s handling of your data is described in the [TikTok Privacy Policy](' + TIKTOK_PRIVACY + ').',
+        ],
+      },
+      {
         heading: 'Services the studio relies on',
         list: [
           'Quran.com and the Quran Foundation API, for the Quran text, translations and recitation timings. Our server asks them; your browser does not.',
@@ -101,6 +118,7 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
           'Pexels, if you pick a Pexels background: your browser loads that video from Pexels.',
           'Google’s Gemini API, only where a studio offers the Gemini matcher and you choose it: your recording is then sent to Google to be matched.',
           'YouTube, as above, only if you post to it.',
+          'TikTok, as above, only if you send a video to it.',
         ],
       },
       {
@@ -112,13 +130,13 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
       {
         heading: 'Security',
         paragraphs: [
-          'The studio is served over HTTPS. Your YouTube sign-in is encrypted and readable only by our server, and your recordings are never written to permanent storage. No system is perfectly secure, and we cannot promise that information sent over the internet will never be intercepted.',
+          'The studio is served over HTTPS. Your YouTube and TikTok sign-ins are encrypted and readable only by our server, and your recordings are never written to permanent storage. No system is perfectly secure, and we cannot promise that information sent over the internet will never be intercepted.',
         ],
       },
       {
         heading: 'Changes',
         paragraphs: [
-          'If this policy changes, the new version will be posted here with a new date. A change in what the studio does with Google user data will be stated here before it takes effect.',
+          'If this policy changes, the new version will be posted here with a new date. A change in what the studio does with Google or TikTok user data will be stated here before it takes effect.',
         ],
       },
       {
@@ -143,6 +161,7 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
           'تُحفظ مشاريعك في متصفحك أنت، وتُصنع فيديوهاتك في متصفحك.',
           'لا يُرسل تسجيلك الخاص إلى خادمنا إلا لضبط توقيته، ولا يُخزَّن.',
           'إن نشرت على YouTube، فبإمكان الاستوديو رفع الفيديوهات إلى قناتك، ولا شيء غير ذلك في حسابك على Google.',
+          'إن أرسلت فيديو إلى TikTok، فبإمكان الاستوديو وضعه في مسوّداتك على TikTok، ولا شيء غير ذلك في حسابك على TikTok.',
         ],
       },
       {
@@ -170,6 +189,8 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
         list: [
           '`qc-lang`: اللغة التي اخترتها. تبقى سنة.',
           '`qc_youtube`: فقط إن بقيت متصلًا بـ YouTube. تسجيل دخولك إلى Google مشفّرًا، ولا يُرسل إلا إلى مسارات YouTube في الاستوديو. يبقى سنة من آخر استعمال، أو حتى تقطع الاتصال.',
+          '`qc_tiktok`: فقط إن سجّلت الدخول بـ TikTok. تسجيل دخولك إلى TikTok مشفّرًا، ولا يُرسل إلا إلى مسارات TikTok في الاستوديو. يبقى ما دام TikTok يُبقي تسجيل الدخول صالحًا (نحو ستة أشهر)، أو حتى تقطع الاتصال.',
+          '`qc_tiktok_state`: عشر دقائق أثناء تسجيل دخولك بـ TikTok، للتحقق من أن الردّ يخص تسجيل دخولك أنت.',
           '`studio_token`: فقط في استوديو خاص يحميه صاحبه بكلمة سر.',
           '`stats_token`: لصاحب الاستوديو فقط، لفتح أعداد التصدير.',
         ],
@@ -186,6 +207,17 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
         ],
       },
       {
+        heading: 'TikTok',
+        paragraphs: [
+          'إرسال فيديو إلى TikTok اختياري. إن اخترته، تسجّل الدخول بـ TikTok وتمنح الاستوديو إذنين: `user.info.basic` الذي يشترطه TikTok لأي تسجيل دخول، و`video.upload` لوضع فيديو في مسوّداتك على TikTok. لا يقرأ الاستوديو ملفك الشخصي ولا متابعيك ولا فيديوهاتك ولا رسائلك، ولا يستطيع نشر أي شيء في حسابك أو تغييره أو حذفه.',
+          'كيف يُستعمل. لإرسال الفيديو الذي اخترته فقط إلى صندوق الوارد في TikTok كمسوّدة، حين تضغط الزر. لا يُنشر شيء: تكمل المسوّدة في تطبيق TikTok، وتكتب وصفها هناك، وتقرّر هل تنشرها. يمرّ الفيديو عبر خادمنا في طريقه إلى TikTok، على أجزاء تبقى في الذاكرة فقط ريثما يُمرَّر كل جزء، ولا يُحفظ أبدًا.',
+          'كيف يُحفظ. يعطي TikTok خادمنا رمز وصول ورمز تحديث، فيشفّرهما (AES-256-GCM) ويعيدهما إلى متصفحك في ملف تعريف ارتباط لا يقرؤه إلا خادمنا. لا يحتفظ خادمنا بنسخة منهما، ولا يستطيع استعمالهما إلا حين يرسلهما متصفحك لرفع طلبته أنت.',
+          'كيف يُشارك. لا يُشارك. لا تُباع بياناتك على TikTok ولا تُعطى لأحد ولا تُستعمل للإعلانات ولا لتدريب أي نموذج ذكاء اصطناعي.',
+          'كيف تزيله. اختر «قطع الاتصال» في لوحة TikTok في الاستوديو: يُلغي الاستوديو إذنه لدى TikTok ويحذف ملف تعريف الارتباط. ويمكنك أيضًا إزالة إذن الاستوديو متى شئت من إعدادات تطبيق TikTok، بين التطبيقات المتصلة بحسابك.',
+          'الإرسال يستعمل Login Kit وواجهة Content Posting API من TikTok. بإرسال فيديو إلى TikTok توافق على [شروط خدمة TikTok](' + TIKTOK_TERMS + ')، وتعامل TikTok مع بياناتك موضّح في [سياسة خصوصية TikTok](' + TIKTOK_PRIVACY + ').',
+        ],
+      },
+      {
         heading: 'خدمات يعتمد عليها الاستوديو',
         list: [
           'Quran.com وواجهة Quran Foundation، لنص القرآن والترجمات وتوقيتات التلاوة. يسألها خادمنا، لا متصفحك.',
@@ -194,6 +226,7 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
           'Pexels، إن اخترت خلفية من Pexels: يحمّل متصفحك ذلك الفيديو من Pexels.',
           'واجهة Gemini من Google، فقط حيث يقدّم استوديو مطابِق Gemini وتختاره: يُرسل تسجيلك حينها إلى Google لمطابقته.',
           'YouTube، كما سبق، فقط إن نشرت عليه.',
+          'TikTok، كما سبق، فقط إن أرسلت إليه فيديو.',
         ],
       },
       {
@@ -203,13 +236,13 @@ export const PRIVACY: Record<Locale, LegalDocument> = {
       {
         heading: 'الأمان',
         paragraphs: [
-          'يُقدَّم الاستوديو عبر HTTPS. تسجيل دخولك إلى YouTube مشفّر ولا يقرؤه إلا خادمنا، وتسجيلاتك لا تُكتب أبدًا في تخزين دائم. ولا يوجد نظام آمن تمامًا، ولا نستطيع أن نعد بألّا يُعترض ما يُرسل عبر الإنترنت.',
+          'يُقدَّم الاستوديو عبر HTTPS. تسجيل دخولك إلى YouTube وTikTok مشفّر ولا يقرؤه إلا خادمنا، وتسجيلاتك لا تُكتب أبدًا في تخزين دائم. ولا يوجد نظام آمن تمامًا، ولا نستطيع أن نعد بألّا يُعترض ما يُرسل عبر الإنترنت.',
         ],
       },
       {
         heading: 'التغييرات',
         paragraphs: [
-          'إن تغيّرت هذه السياسة، تُنشر النسخة الجديدة هنا بتاريخ جديد. وأي تغيير فيما يفعله الاستوديو ببيانات مستخدمي Google يُذكر هنا قبل أن يسري.',
+          'إن تغيّرت هذه السياسة، تُنشر النسخة الجديدة هنا بتاريخ جديد. وأي تغيير فيما يفعله الاستوديو ببيانات مستخدمي Google أو TikTok يُذكر هنا قبل أن يسري.',
         ],
       },
       {
@@ -267,6 +300,12 @@ export const TERMS: Record<Locale, LegalDocument> = {
         heading: 'YouTube',
         paragraphs: [
           'Posting to YouTube uses YouTube API Services. By using it you agree to be bound by the [YouTube Terms of Service](' + YOUTUBE_TERMS + '), and Google’s handling of your information is described in the [Google Privacy Policy](' + GOOGLE_PRIVACY + '). You can withdraw the studio’s access at any time, as the privacy policy explains.',
+        ],
+      },
+      {
+        heading: 'TikTok',
+        paragraphs: [
+          'Sending a video to TikTok uses TikTok’s Login Kit and Content Posting API, and puts the video in your TikTok drafts; posting it is up to you, in the TikTok app. By using it you agree to be bound by the [TikTok Terms of Service](' + TIKTOK_TERMS + '), and TikTok’s handling of your information is described in the [TikTok Privacy Policy](' + TIKTOK_PRIVACY + '). You can withdraw the studio’s access at any time, as the privacy policy explains.',
         ],
       },
       {
@@ -340,6 +379,12 @@ export const TERMS: Record<Locale, LegalDocument> = {
         heading: 'YouTube',
         paragraphs: [
           'النشر على YouTube يستعمل خدمات واجهة YouTube البرمجية، وباستعماله توافق على الالتزام بـ [شروط خدمة YouTube](' + YOUTUBE_TERMS + ')، وتعامل Google مع معلوماتك موضّح في [سياسة خصوصية Google](' + GOOGLE_PRIVACY + '). ويمكنك سحب إذن الاستوديو في أي وقت كما توضّح سياسة الخصوصية.',
+        ],
+      },
+      {
+        heading: 'TikTok',
+        paragraphs: [
+          'إرسال فيديو إلى TikTok يستعمل Login Kit وواجهة Content Posting API من TikTok، ويضع الفيديو في مسوّداتك على TikTok؛ ونشره قرارك أنت في تطبيق TikTok. وباستعماله توافق على الالتزام بـ [شروط خدمة TikTok](' + TIKTOK_TERMS + ')، وتعامل TikTok مع معلوماتك موضّح في [سياسة خصوصية TikTok](' + TIKTOK_PRIVACY + '). ويمكنك سحب إذن الاستوديو في أي وقت كما توضّح سياسة الخصوصية.',
         ],
       },
       {
