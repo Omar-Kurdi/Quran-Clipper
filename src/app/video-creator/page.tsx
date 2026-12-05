@@ -608,7 +608,8 @@ export default function VideoCreatorPage() {
     bgBlur: 0,
     cardBgOpacity: 30,
     cardBorder: true,
-    watermarkText: 'Quran-Clipper',
+    // A new project's: where a viewer can find the studio. Saved projects keep their own.
+    watermarkText: 'furqanlabs.com',
     watermarkPosition: 'bottom-right',
     fps: 60,
     gpuAccelerated: true

@@ -164,6 +164,9 @@ export function buildTitle(surah: string, reference: string, reciter: string): {
   return { title: trimTo(chosen, TITLE_MAX), truncated: chosen !== candidates[0] };
 }
 
+/** The studio's own address, named at the end of every description it writes. */
+export const STUDIO_URL = 'https://quran.furqanlabs.com';
+
 export function buildPublishMetadata(input: PublishInput): PublishMetadata {
   const reference = ayahReference(input.surahNumber, input.ayahStart, input.ayahEnd);
   const surah = input.surahNameEnglish.trim() || `Surah ${input.surahNumber}`;
@@ -230,6 +233,8 @@ export function buildPublishMetadata(input: PublishInput): PublishMetadata {
   // end-user use when the developer credits it in the video's caption,
   // description or credits -- here, never on the picture.
   credits.push('Quran text: Quran Foundation (quran.com).');
+  // Where the video was made, in words and a link that work in any app's description.
+  credits.push(`Created with Quran-Clipper: ${STUDIO_URL}`);
 
   const head = [
     `${surah} (${input.surahNameArabic}) · Ayah ${input.ayahEnd > input.ayahStart ? `${input.ayahStart}-${input.ayahEnd}` : input.ayahStart}`,

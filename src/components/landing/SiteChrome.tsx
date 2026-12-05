@@ -6,6 +6,8 @@ import { useLocale } from '@/components/LocaleProvider';
 import type { LandingCopy } from './landingCopy';
 
 const SOURCE = 'https://github.com/Omar-Kurdi/Quran-Clipper';
+/** The studio's own channel: Shorts made with it. */
+const YOUTUBE = 'https://www.youtube.com/@Quran-Clipper/shorts';
 
 /** The public pages' header: the name home, the other language, and the way into the studio. */
 export function SiteHeader({ copy }: { copy: LandingCopy }) {
@@ -47,6 +49,7 @@ export function SiteFooter({ copy }: { copy: LandingCopy }) {
       <nav>
         <Link href="/privacy">{copy.footer.privacy}</Link>
         <Link href="/terms">{copy.footer.terms}</Link>
+        <a href={YOUTUBE} rel="noopener">{copy.footer.youtube}</a>
         <a href={SOURCE} rel="noopener">{copy.footer.source}</a>
       </nav>
     </footer>

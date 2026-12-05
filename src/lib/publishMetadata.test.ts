@@ -127,6 +127,10 @@ describe('publish metadata', () => {
     expect(buildPublishMetadata(base).description).toContain('Quran Foundation');
   });
 
+  it('says where it was made, in every description', () => {
+    expect(buildPublishMetadata(base).description).toContain('Created with Quran-Clipper: https://quran.furqanlabs.com');
+  });
+
   it('names the translations that are on screen', () => {
     const meta = buildPublishMetadata({ ...base, translationNames: ['Saheeh International'] });
     expect(meta.description).toContain('Translation: Saheeh International');
@@ -169,6 +173,7 @@ describe('publish metadata', () => {
     expect(meta.description.length).toBeLessThanOrEqual(DESCRIPTION_MAX);
     expect(meta.description).toContain('Translation: Saheeh International');
     expect(meta.description).toContain('#Shorts');
+    expect(meta.description).toContain('https://quran.furqanlabs.com');
     expect(meta.truncated).toBe(true);
   });
 

@@ -14,6 +14,8 @@ it, and exports the finished clip, all in the browser. Free for personal and non
 
 **Try it:** a temporary demo, for testing, runs at **[quran.furqanlabs.com](https://quran.furqanlabs.com)** feedback is appreciated on **hello@furqanlabs.com**.
 
+**Watch:** Shorts made with it, on **[YouTube](https://www.youtube.com/@Quran-Clipper/shorts)**.
+
 - **Your own recording, timed word by word:** the ayahs it contains are found and every word placed on the audio.
 - **Built-in reciters recorded ayah by ayah,** so a passage starts and ends exactly where you chose.
 - **Mushaf typography:** the Madani mushaf's page glyphs, IndoPak, Digital Khatt.
