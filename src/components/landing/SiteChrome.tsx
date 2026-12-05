@@ -35,9 +35,14 @@ export function SiteHeader({ copy }: { copy: LandingCopy }) {
 export function SiteFooter({ copy }: { copy: LandingCopy }) {
   return (
     <footer className="lp-footer">
-      <span className="lp-wordmark">
-        <Image src="/landing/logo-96.png" alt="" width={24} height={24} />
-        {copy.footer.rights}
+      <span className="lp-foot-brand">
+        <span className="lp-wordmark">
+          <Image src="/landing/logo-96.png" alt="" width={24} height={24} />
+          {copy.footer.rights}
+        </span>
+        <span className="lp-partof">
+          {copy.footer.partOf} <a href={copy.footer.home}>{copy.footer.brand}</a>
+        </span>
       </span>
       <nav>
         <Link href="/privacy">{copy.footer.privacy}</Link>

@@ -92,6 +92,10 @@
 .lp-footer .lp-wordmark { font-size: 1.2rem; color: var(--p-muted); }
 .lp-footer a { color: var(--p-muted); text-decoration: none; font-size: 0.92rem; }
 .lp-footer nav a:hover { color: var(--p-text); }
+.lp-foot-brand { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; }
+.lp-partof { font-size: 0.92rem; }
+.lp-partof a { text-decoration: underline; text-underline-offset: 3px; }
+.lp-partof a:hover { color: var(--p-text); }
 
 /* -- Shared type -------------------------------------------------------- */
 

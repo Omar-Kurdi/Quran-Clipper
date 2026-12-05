@@ -74,7 +74,7 @@ export const LANDING_COPY = {
       ],
     },
     closing: { title: 'Make your first clip', body: 'It takes a minute with a built-in reciter.', open: 'Open the studio' },
-    footer: { privacy: 'Privacy policy', terms: 'Terms of service', source: 'Source code', rights: 'Quran-Clipper' },
+    footer: { privacy: 'Privacy policy', terms: 'Terms of service', source: 'Source code', rights: 'Quran-Clipper', partOf: 'Part of', home: 'https://furqanlabs.com/', brand: 'FurqanLabs' },
   },
   ar: {
     nav: { open: 'افتح الاستوديو', language: 'English', languageLabel: 'Read this page in English' },
@@ -138,7 +138,7 @@ export const LANDING_COPY = {
       ],
     },
     closing: { title: 'اصنع أول مقطع لك', body: 'يستغرق دقيقة مع قارئ مدمج.', open: 'افتح الاستوديو' },
-    footer: { privacy: 'سياسة الخصوصية', terms: 'شروط الخدمة', source: 'الشيفرة المصدرية', rights: 'Quran-Clipper' },
+    footer: { privacy: 'سياسة الخصوصية', terms: 'شروط الخدمة', source: 'الشيفرة المصدرية', rights: 'Quran-Clipper', partOf: 'من', home: 'https://furqanlabs.com/ar/', brand: 'فرقان لابز' },
   },
 } satisfies Record<Locale, unknown>;
 
