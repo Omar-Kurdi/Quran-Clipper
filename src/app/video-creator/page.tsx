@@ -3524,13 +3524,14 @@ export default function VideoCreatorPage() {
       .catch(err => setMatchStatus({ text: t.clips.cutFailed((err as Error).message), tone: 'error' }));
   });
 
-  const familySource = studio.mode === 'public' ? undefined : uploadTags?.source;
+  const familySource = uploadTags?.source;
   useEffect(() => {
     if (!familySource) return;
     let stale = false;
     void Promise.all([
       listProjects(studio.mode),
-      fetch('/api/exports?done=1').then(res => (res.ok ? res.json() : null)).catch(() => null),
+      // A public studio keeps no export log: no clip is marked exported there.
+      studio.mode === 'public' ? null : fetch('/api/exports?done=1').then(res => (res.ok ? res.json() : null)).catch(() => null),
     ]).then(([rows, exports]: [unknown[] | null, { done?: { projectId: string; clipId: string }[] } | null]) => {
       if (stale) return;
       const { recording, clips } = familyOf(asLibraryProjects(rows ?? []), familySource);
