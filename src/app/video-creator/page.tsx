@@ -135,6 +135,7 @@ import { useRecordingPauses } from '@/hooks/useRecordingPauses';
 import { cutFromSavedRecording } from '@/lib/recordingCut';
 import { suggestClips, suggestionId, suggestionLabel, type SectionKind, type SurahSection } from '@/lib/clipSuggestions';
 import { useAyahMap } from '@/hooks/useAyahMap';
+import { matchAfterCut } from '@/lib/matchAfterCut';
 import { clipFromMap, coverage, matchesInParts, nudgedStretch, seedFromClips, writeClipToMap } from '@/lib/ayahMap';
 import { FolderPicker } from '@/components/FolderPicker';
 import { normalizeAudioTags, readAudioTags, TAG_HEAD_BYTES, type AudioTags } from '@/lib/audioTags';
@@ -639,7 +640,13 @@ export default function VideoCreatorPage() {
   /** The upload open now, for a map under way to see that it is still the file it is matching: a trim replaces it. */
   const openUpload = useRef<File | null>(null);
   /** A fresh upload's key and measured length, until it is matched by itself. */
-  const matchUploadOnMeasure = useRef<{ key: string; seconds: number } | null>(null);
+  const matchUploadOnMeasure = useRef<{ key: string; seconds: number; again?: boolean } | null>(null);
+  /** The recording's ayah map, matched a stretch at a time (`useAyahMap`). */
+  const ayahMap = useAyahMap();
+  /** The whole-file match under way, for a trim to stop; and the match on screen, for one that lands after an await. */
+  const wholeMatch = useRef<AbortController | null>(null);
+  const matchOnScreen = useRef<MatchRun | null>(null);
+  useEffect(() => { matchOnScreen.current = matchRun; }, [matchRun]);
   /** The saved project open now, which the clip tabs mark; null for one not saved yet. */
   const [openProjectId, setOpenProjectId] = useState<string | null>(null);
   /**
@@ -1161,6 +1168,8 @@ export default function VideoCreatorPage() {
    */
   const settleUpload = async (file: File, url: string, key: string) => {
     const measured = await measureAudioDuration(url);
+    // Trimmed, or another file chosen, while it was measured: this length is not the open file's.
+    if (mapCandidate.current !== key) return;
     setCustomAudioDuration(measured);
     if (measured > 0) setAudioDuration(measured);
     const opened = studio.mode === 'public' ? null : await openSavedRecording(file, key);
@@ -1251,6 +1260,24 @@ export default function VideoCreatorPage() {
   };
 
   /**
+   * The match a cut of the upload interrupted: stopped, as its captions would
+   * be on the clock of the file before the cut, and begun again on the cut.
+   */
+  const rematchCut = (key: string, seconds: number, left: VerseData[]) => {
+    wholeMatch.current?.abort();
+    ayahMap.stop();
+    const inParts = !uploadTags?.clip && studio.mode !== 'public' && (isLongAudio(seconds) || matchesInParts(seconds));
+    const again = matchAfterCut(matchOnScreen.current, { seconds, left, inParts });
+    if (again === 'whole') matchUploadOnMeasure.current = { key, seconds, again: true };
+    // In parts, the mapping effect takes it up once the cut's pauses are known.
+    if (again === 'parts') mapCandidate.current = key;
+    if (again !== 'whole') {
+      setIsMatching(false);
+      setMatchRun(null);
+    }
+  };
+
+  /**
    * The upload replaced by a cut of itself -- a trim, or a stretch cut from
    * its middle -- with everything on its clock moved as `moved` says: the
    * captions, a hand-cut background lane, and where it sits in the original.
@@ -1280,6 +1307,7 @@ export default function VideoCreatorPage() {
     // and the map of the file before stops: its parts are on that file's clock.
     if (mapCandidate.current && mapCandidate.current === audioKey) mapCandidate.current = trimmedKey;
     openUpload.current = result.file;
+    rematchCut(trimmedKey, result.duration, moved.verses(isSampleProject ? [] : verses));
     setAudioUrl(result.url);
     setAudioDuration(result.duration);
     setVerses(moved.verses);
@@ -1638,6 +1666,7 @@ export default function VideoCreatorPage() {
     // matches the studio can say where it stands -- see `matchQueue`.
     const ticket = newMatchTicket();
     formData.append('ticket', ticket);
+    const match = (wholeMatch.current = new AbortController());
     const stopWatching = matchProvider === 'gemini' ? () => {} : watchQueue(ticket, seen => {
       setMatchRun(prev => prev && {
         ...prev,
@@ -1655,9 +1684,11 @@ export default function VideoCreatorPage() {
     try {
       const res = await fetch('/api/audio/match', {
         method: 'POST',
-        body: formData
+        body: formData,
+        signal: match.signal
       }).finally(stopWatching);
       const data = await res.json();
+      match.signal.throwIfAborted();
 
       if (!res.ok || !data.success) {
         // An upstream reason is passed through as it came: it names a key, a
@@ -1722,10 +1753,15 @@ export default function VideoCreatorPage() {
       setIsMatching(false);
       setMatchRun(null);
     } catch {
-      setMatchStatus(quietFailure ? null : { text: t.match.failed, tone: 'error' });
-      setIsMatching(false);
-      setMatchRun(null);
+      endFailedMatch(match.signal, quietFailure);
     }
+  };
+  /** A match that failed, said -- unless a trim stopped it: the match of the trimmed audio has the screen. */
+  const endFailedMatch = (signal: AbortSignal, quiet: boolean) => {
+    if (signal.aborted) return;
+    setMatchStatus(quiet ? null : { text: t.match.failed, tone: 'error' });
+    setIsMatching(false);
+    setMatchRun(null);
   };
 
   const screenBreaksName = (level: ScreenBreaks) =>
@@ -2781,15 +2817,16 @@ export default function VideoCreatorPage() {
   // loaded and measured: until then the length on hand is still the recording's. A fresh upload is
   // matched by itself the same way, as soon as it is measured.
   useEffect(() => {
-    const clip = matchClipOnOpen.current;
     const upload = matchUploadOnMeasure.current;
+    // A clip trimmed before its own match began is matched as trimmed.
+    const clip = upload?.again ? null : matchClipOnOpen.current;
     const waiting = clip ?? upload;
     if (!waiting || !customAudioFile || audioKey !== waiting.key || Math.abs(customAudioDuration - waiting.seconds) > 1) return;
     matchClipOnOpen.current = null;
     matchUploadOnMeasure.current = null;
-    if (!clip && isMatching) return;
-    // Saved once matched, so Projects lists it.
-    saveClipAfterMatch.current = !!clip || studio.mode !== 'public';
+    if (!clip && isMatching && !upload?.again) return;
+    // Saved once matched, so Projects lists it; one begun again after a trim is saved if the match it replaces was to be.
+    if (clip || !isMatching) saveClipAfterMatch.current = !!clip || studio.mode !== 'public';
     handleAutoMatchUploadedAudio();
   });
   // ...and saved once matched, so Projects lists it by the ayahs it holds rather than as made.
@@ -3585,8 +3622,6 @@ export default function VideoCreatorPage() {
     if (id === openProjectId && tabs?.recording) await handleLoadSavedProject(tabs.recording);
   };
 
-  /** The recording's ayah map, matched a stretch at a time (`useAyahMap`). */
-  const ayahMap = useAyahMap();
   /** The project as it stands at the moment it is asked for, for saves made while a long run goes on. */
   const latestPayload = useRef(currentProjectPayload);
   useEffect(() => { latestPayload.current = currentProjectPayload; });
@@ -3691,12 +3726,14 @@ export default function VideoCreatorPage() {
         aligner: seen.aligner,
       }),
     });
-    setMatchRun(null);
+    endMapOf(file);
     if (map) {
       await markMapped(map, tags, recordingId);
       setMatchStatus({ text: t.clips.mapped(new Set(map.map(verse => verse.verseKey)).size), tone: 'info' });
     } else if (error) setMatchStatus({ text: t.clips.mapFailed(error), tone: 'error' });
   };
+  /** A map's progress taken down -- unless its file was trimmed short enough to match whole, and the screen is that match's. */
+  const endMapOf = (file: File) => setMatchRun(prev => (openUpload.current !== file && prev?.flow === 'upload' ? prev : null));
   useEffect(() => { startMappingRef.current = startMapping; });
   useEffect(() => { openUpload.current = customAudioFile; }, [customAudioFile]);
   /** The recordings a map has been started for this visit, so one that stopped is not started again by itself. */
@@ -4574,15 +4611,17 @@ export default function VideoCreatorPage() {
                           onPick={({ file, folder }) => { void acceptRecitationFile(file, folder); }}
                         />
 
-                        {/* Every upload is matched by itself, so while that runs its options
-                            are not offered: they are back if it fails, or with Edit source and match. */}
-                        {!(matchBusy && !sourceEditing) && (<>
+                        {/* Offered while it is matched too: a trim then begins the match again (`rematchCut`). */}
                         {customAudioFile && (
                           <TrimStep
                             length={customAudioDuration > 0 ? formatDuration(customAudioDuration) : ''}
                             onTrim={() => setShowTrimModal(true)}
                           />
                         )}
+
+                        {/* Every upload is matched by itself, so while that runs its options
+                            are not offered: they are back if it fails, or with Edit source and match. */}
+                        {!(matchBusy && !sourceEditing) && (<>
 
                         {engineSettings}
 

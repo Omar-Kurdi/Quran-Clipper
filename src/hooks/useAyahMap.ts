@@ -35,6 +35,21 @@ export interface MapRun {
 export const isNoPassage = (data: unknown): boolean =>
   !!data && typeof data === 'object' && (data as { code?: unknown }).code === 'passage_not_detected';
 
+/** One stretch matched: its captions, none where there is no Quran in it. */
+async function matchStretch(run: MapRun, window: Stretch, signal: AbortSignal): Promise<VerseData[]> {
+  const ticket = newMatchTicket();
+  const stopWatching = run.onAligner ? watchQueue(ticket, run.onAligner) : () => {};
+  const res = await postClipMatch({
+    file: run.file, sourceId: run.long.id, clip: window, surah: run.surah, start: 1, end: run.ayahs,
+    reciter: run.reciter, provider: run.provider, breaks: run.breaks, ticket,
+  }, form => fetch('/api/audio/match', { method: 'POST', body: form, signal: signal })).finally(stopWatching);
+  const data = await res.json().catch(() => null);
+  // A stretch with no Quran in it -- a du'a, a takbir, a talk -- has no captions, and the rest is mapped on.
+  if (isNoPassage(data)) return [];
+  if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
+  return (data.verses || []) as VerseData[];
+}
+
 /**
  * Maps a long recording (`ayahMap.ts`): each stretch not captioned yet
  * matched in turn -- one at a time, as the aligner takes no more than two
@@ -44,25 +59,13 @@ export const isNoPassage = (data: unknown): boolean =>
 export function useAyahMap() {
   const [running, setRunning] = useState(false);
   const busy = useRef(false);
-
-  const matchStretch = async (run: MapRun, window: Stretch): Promise<VerseData[]> => {
-    const ticket = newMatchTicket();
-    const stopWatching = run.onAligner ? watchQueue(ticket, run.onAligner) : () => {};
-    const res = await postClipMatch({
-      file: run.file, sourceId: run.long.id, clip: window, surah: run.surah, start: 1, end: run.ayahs,
-      reciter: run.reciter, provider: run.provider, breaks: run.breaks, ticket,
-    }, form => fetch('/api/audio/match', { method: 'POST', body: form })).finally(stopWatching);
-    const data = await res.json().catch(() => null);
-    // A stretch with no Quran in it -- a du'a, a takbir, a talk -- has no captions, and the rest is mapped on.
-    if (isNoPassage(data)) return [];
-    if (!res.ok || !data?.success) throw new Error(data?.error || `HTTP ${res.status}`);
-    return (data.verses || []) as VerseData[];
-  };
+  const stopping = useRef<AbortController | null>(null);
 
   /** Maps what is left of the recording: the map, or null with why when it stopped first. */
   const start = async (run: MapRun): Promise<{ map: VerseData[] | null; error?: string }> => {
     if (busy.current) return { map: null };
     busy.current = true;
+    const stopped = (stopping.current = new AbortController()).signal;
     setRunning(true);
     const windows = windowsToMatch(planMapWindows(run.long.duration, run.pauses), run.seed);
     run.onStep(0, windows.length);
@@ -72,7 +75,7 @@ export function useAyahMap() {
         const sofar = await pending;
         if (!sofar || !run.stillOpen()) return null;
         // Heard from its ayah's start (`reachBack`), held across the pauses it was cut in as a whole match would be.
-        const heard = await matchStretch(run, { start: reachBack(sofar, window.start), end: window.end });
+        const heard = await matchStretch(run, { start: reachBack(sofar, window.start), end: window.end }, stopped);
         const merged = mergeIntoGaps(sofar, fromJoin(heard, window.start));
         const next = holdAcrossJoin(holdAcrossJoin(merged, window.start), window.end);
         if (!run.stillOpen()) return null;
@@ -82,12 +85,15 @@ export function useAyahMap() {
       }, Promise.resolve(run.seed));
       return { map };
     } catch (err) {
-      return { map: null, error: (err as Error).message };
+      return { map: null, error: stopped.aborted ? undefined : (err as Error).message };
     } finally {
       busy.current = false;
       setRunning(false);
     }
   };
 
-  return { start, running };
+  /** Stops the run under way, the stretch being matched with it. */
+  const stop = () => stopping.current?.abort();
+
+  return { start, stop, running };
 }
