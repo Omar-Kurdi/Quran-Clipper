@@ -28,3 +28,8 @@ torchaudio
 # model" in README.md for the three-step Hugging Face login.
 nemo_toolkit[asr]>=2.0.0
 huggingface_hub>=0.24
+
+# Not used by the sidecar itself: the studio runs it from this virtualenv to
+# fetch a recitation's audio from a link (YouTube, SoundCloud and the rest).
+# [default] brings the scripts YouTube's pages now need solved.
+yt-dlp[default]

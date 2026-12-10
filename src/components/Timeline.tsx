@@ -119,6 +119,13 @@ interface TimelineProps {
   pauses?: RecordingPause[];
   /** Said where a stretch is chosen until one is, after Projects' New clip asks for one. */
   selectHint?: boolean;
+  /** Stretches no Quran was heard in (`nonRecitation.ts`), shaded so they can be cut out or left out of clips. */
+  notQuran?: { start: number; end: number }[];
+  /** Cuts every one of `notQuran` out of the recording. */
+  onCutNotQuran?: () => void;
+  /** Makes the recitation between them clips, `notQuranClips` of them. */
+  onClipsWithoutNotQuran?: () => void;
+  notQuranClips?: number;
 }
 
 const ZOOMS = [1, 2, 4, 8];
@@ -195,7 +202,8 @@ export const Timeline: React.FC<TimelineProps> = ({
   backgroundSegments = [], onMoveBackground, onResizeBackground,
   selectedBackground = null, onSelectBackground, loading = false, onReorder, clip: passage = null, view = null,
   onNextToCheck, onAddClip, makeText, selection = null, frame = null, pauses = [], selectHint = false,
-  suggestions = [], onToggleSuggestion, onMakeSuggestions
+  suggestions = [], onToggleSuggestion, onMakeSuggestions,
+  notQuran = [], onCutNotQuran, onClipsWithoutNotQuran, notQuranClips = 0
 }) => {
   const t = useT();
   const toCheck = useMemo(() => toCheckCount(verses), [verses]);
@@ -945,6 +953,47 @@ export const Timeline: React.FC<TimelineProps> = ({
                 {t.clips.makeMany(suggestions.filter(each => each.ticked).length)}
               </button>
             </div>
+          )}
+          {/* Not Quran: what no caption was placed on, shaded down the whole
+              timeline so what a cut takes is plain against the ayahs, and
+              named in a lane of its own; a press there plays it. */}
+          {notQuran.length > 0 && (
+            <>
+              {notQuran.map(each => (
+                <span key={`shade-${each.start}`} aria-hidden
+                  className="absolute inset-y-0 z-0 bg-red-500/[0.07] border-x border-red-400/30 pointer-events-none"
+                  style={{ left: `${pct(each.start)}%`, width: `${Math.max(0, pct(each.end) - pct(each.start))}%` }} />
+              ))}
+              <div className="relative h-4 border-b border-slate-800/70 bg-slate-950/40" aria-label={t.timeline.notQuran}>
+                {notQuran.map(each => (
+                  <button key={each.start} type="button" onClick={() => onSeek(each.start)}
+                    title={t.timeline.notQuranTitle(formatTime(each.end - each.start))}
+                    className="absolute top-0.5 bottom-0.5 overflow-hidden rounded-sm border border-red-400/60 bg-[repeating-linear-gradient(135deg,rgba(248,113,113,0.35)_0_4px,transparent_4px_8px)] text-[9px] leading-3 font-semibold text-red-200 px-1 text-start whitespace-nowrap hover:bg-red-500/30"
+                    style={{ left: `${pct(each.start)}%`, width: `calc(${Math.max(0, pct(each.end) - pct(each.start))}% - 2px)` }}>
+                    {t.timeline.notQuran}
+                  </button>
+                ))}
+              </div>
+              {(onCutNotQuran || (onClipsWithoutNotQuran && notQuranClips > 0)) && (
+                <div className="flex gap-1.5 px-1 py-0.5 border-b border-slate-800/70 bg-slate-950/40">
+                  {/* Held at the visible edge, however far the zoomed timeline is scrolled. */}
+                  <div className="sticky left-1 flex gap-1.5">
+                    {onCutNotQuran && (
+                      <button type="button" onClick={onCutNotQuran}
+                        className="h-6 px-2.5 rounded-md border border-red-400/60 text-red-200 text-[11px] font-bold hover:bg-red-500/20">
+                        {t.timeline.cutNotQuran(notQuran.length)}
+                      </button>
+                    )}
+                    {onClipsWithoutNotQuran && notQuranClips > 0 && (
+                      <button type="button" onClick={onClipsWithoutNotQuran}
+                        className="h-6 px-2.5 rounded-md bg-gold text-slate-950 text-[11px] font-bold hover:brightness-110">
+                        {t.timeline.clipsWithoutNotQuran(notQuranClips)}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
           )}
           {/* Ruler. Click or drag anywhere along it to move the playhead --
               the tick labels are inert so a click near "10.0s" scrubs rather

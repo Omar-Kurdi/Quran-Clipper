@@ -77,7 +77,7 @@ import { asCaptionTransition, asWordEffect, asMotionSpeed, asHighlightColour, MO
 import { clipWindow, timelineView, playFrom, pastClipEnd } from '@/lib/clipWindow';
 import { nextToCheck, captionChecks } from '@/lib/captionChecks';
 import { decodeAudioFile, buildKeptFile, buildTrimmedFile, type TrimResult } from '@/lib/audioTrim';
-import { keptStretches, normalizeWindow, stretchOf, windowOf, withCutOut, type RecordingWindow } from '@/lib/recordingWindow';
+import { keptStretches, normalizeWindow, stretchOf, windowOf, withCutsOut, type RecordingWindow } from '@/lib/recordingWindow';
 import { cutLong, cutLongStretch, isLongFile, keepLongStretches } from '@/hooks/useLongAudio';
 import { isLongAudio } from '@/lib/longAudio';
 import { STYLE_PRESETS, applyStylePreset, matchingPreset } from '@/lib/stylePresets';
@@ -138,6 +138,8 @@ import { useAyahMap } from '@/hooks/useAyahMap';
 import { matchAfterCut } from '@/lib/matchAfterCut';
 import { clipFromMap, coverage, matchesInParts, nudgedStretch, seedFromClips, writeClipToMap } from '@/lib/ayahMap';
 import { FolderPicker } from '@/components/FolderPicker';
+import { UrlImport } from '@/components/UrlImport';
+import { keptBetween, nonRecitationStretches, recitationRuns } from '@/lib/nonRecitation';
 import { normalizeAudioTags, readAudioTags, TAG_HEAD_BYTES, type AudioTags } from '@/lib/audioTags';
 import { ayahWindow, MIN_CLIP_SEC, normalizeClips, windowClipProject, type RecordingClip } from '@/lib/recordingClips';
 import { isAwaitedRecording, recordingSource } from '@/lib/recordingSource';
@@ -1502,25 +1504,32 @@ export default function VideoCreatorPage() {
    */
   const cutLongCaption = async () => {
     const verse = verses[selectedIndex];
+    if (verse) await cutLongSpans([{ start: verse.startTime, end: verse.endTime }]);
+  };
+  /** `spans` of a long recording cut out of the file itself, as `cutLongCaption` cuts one. */
+  const cutLongSpans = async (requested: { start: number; end: number }[]) => {
     const file = customAudioFile;
     const long = playable.long;
-    if (!verse || !file || longCut.busy) return;
+    if (!file || longCut.busy) return;
     if (!long) return setLongCut({ busy: false, note: t.editAudio.cutLongReading });
-    const span = { start: Math.max(0, verse.startTime), end: Math.min(long.duration, verse.endTime) };
-    const kept = [{ start: 0, end: span.start }, { start: span.end, end: long.duration }].filter(each => each.end - each.start >= 0.05);
-    if (!kept.length || span.end - span.start < 0.05) return;
+    const spans = requested
+      .map(each => ({ start: Math.max(0, each.start), end: Math.min(long.duration, each.end) }))
+      .filter(each => each.end - each.start >= 0.05)
+      .sort((a, b) => a.start - b.start);
+    const kept = keptBetween(spans, long.duration);
+    if (!kept.length || !spans.length) return;
     setLongCut({ busy: true, note: t.editAudio.cutLongWorking });
     try {
       const blob = await keepLongStretches(file, long, kept);
       const cutFile = new File([blob], `${file.name.replace(/\.[^./]+$/, '') || 'audio'}-cut.mp3`, { type: 'audio/mpeg' });
       const duration = kept.reduce((sum, each) => sum + each.end - each.start, 0);
-      const edit = withCuts(NO_EDIT, [span], long.duration);
+      const edit = withCuts(NO_EDIT, spans, long.duration);
       adoptCutOfUpload({ file: cutFile, url: URL.createObjectURL(cutFile), duration }, {
         verses: prev => retime(prev, NO_EDIT, edit),
         lane: segments => segments
           .map(segment => ({ ...segment, start: toEdited(segment.start, edit), end: toEdited(segment.end, edit) }))
           .filter(segment => segment.end - segment.start >= 0.05),
-        window: withCutOut(trimWindow, span, long.duration),
+        window: withCutsOut(trimWindow, spans, long.duration),
         // A background video cannot follow a cut from the middle; it plays on from where it was.
         videoShift: 0,
       });
@@ -3783,6 +3792,30 @@ export default function VideoCreatorPage() {
     [customAudioFile, isClipProject, verses, suggestTarget, audioDuration, sections]
   );
   const makeTickedSuggestions = () => makeSuggested(suggestions.filter(each => tickedSuggestions.has(suggestionId(each))));
+  /**
+   * What no Quran was heard in (`nonRecitation.ts`), once an upload is matched
+   * and nothing is still being matched: until then a stretch without captions
+   * may only be one not reached yet.
+   */
+  const notQuran = useMemo(
+    () => (customAudioFile && !isSampleProject && !isMatching && !ayahMap.running && matchRun === null ? nonRecitationStretches(verses, audioDuration) : []),
+    [customAudioFile, isSampleProject, isMatching, ayahMap.running, matchRun, verses, audioDuration]
+  );
+  /** The recitation between them, as clips: only of the recording as uploaded, which is what a clip is cut from. */
+  const notQuranClips = useMemo(
+    () => (notQuran.length && !isClipProject && !isEdited(audioEdit) ? recitationRuns(notQuran, audioDuration) : []),
+    [notQuran, isClipProject, audioEdit, audioDuration]
+  );
+  /** Every stretch that is not Quran cut out: as an edit of a recording that can be edited, from the file itself for a long one. */
+  const cutNotQuran = () => {
+    if (!notQuran.length) return;
+    if (canEditAudio) {
+      const current = audioEditRef.current;
+      void applyAudioEdit(withCuts(current, notQuran.map(span => ({ start: toSource(span.start, current, 'start'), end: toSource(span.end, current, 'end') }))));
+      return;
+    }
+    void cutLongSpans(notQuran);
+  };
 
   const currentSurahObj = SURAHS_LIST.find(s => s.number === selectedSurah) || SURAHS_LIST[0];
 
@@ -4612,6 +4645,8 @@ export default function VideoCreatorPage() {
                           onPick={({ file, folder }) => { void acceptRecitationFile(file, folder); }}
                         />
 
+                        {!isPublic && <UrlImport onFile={file => { void acceptRecitationFile(file); }} />}
+
                         {/* Offered while it is matched too: a trim then begins the match again (`rematchCut`). */}
                         {customAudioFile && (
                           <TrimStep
@@ -4883,6 +4918,10 @@ export default function VideoCreatorPage() {
           suggestions={suggestions.map(each => ({ id: suggestionId(each), start: each.start, end: each.end, label: [suggestionLabel(each), each.section ? sectionName(t, each.section) : ''].filter(Boolean).join(' · '), ticked: tickedSuggestions.has(suggestionId(each)) }))}
           onToggleSuggestion={toggleSuggestion}
           onMakeSuggestions={makeTickedSuggestions}
+          notQuran={notQuran}
+          onCutNotQuran={canEditAudio || (customAudioFile && studio.mode !== 'public') ? cutNotQuran : undefined}
+          onClipsWithoutNotQuran={notQuranClips.length ? () => { void makeClips(notQuranClips); } : undefined}
+          notQuranClips={notQuranClips.length}
           selectHint={newClipHint}
           trimHint={customAudioDuration > 0 ? formatDuration(customAudioDuration) : undefined}
           isMuted={isMuted}
