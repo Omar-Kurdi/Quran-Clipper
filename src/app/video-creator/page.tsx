@@ -643,6 +643,15 @@ export default function VideoCreatorPage() {
   const openUpload = useRef<File | null>(null);
   /** A fresh upload's key and measured length, until it is matched by itself. */
   const matchUploadOnMeasure = useRef<{ key: string; seconds: number; again?: boolean } | null>(null);
+  /**
+   * Set when `matchUploadOnMeasure` is, so the effect that starts the match
+   * looks again: it is set after an await, often once the last render is over.
+   */
+  const [, setMatchWaiting] = useState(0);
+  const awaitMatch = (waiting: { key: string; seconds: number; again?: boolean }) => {
+    matchUploadOnMeasure.current = waiting;
+    setMatchWaiting(n => n + 1);
+  };
   /** The recording's ayah map, matched a stretch at a time (`useAyahMap`). */
   const ayahMap = useAyahMap();
   /** The whole-file match under way, for a trim to stop; and the match on screen, for one that lands after an await. */
@@ -1181,7 +1190,7 @@ export default function VideoCreatorPage() {
       return;
     }
     if (matchedOtherwise(file, measured)) return;
-    matchUploadOnMeasure.current = { key: opened?.key ?? key, seconds: measured };
+    awaitMatch({ key: opened?.key ?? key, seconds: measured });
   };
   /** An upload not matched whole by itself: a long one's choices offered, a shorter one matched in parts. Whether it was. */
   const matchedOtherwise = (file: File, measured: number) => {
@@ -1270,7 +1279,7 @@ export default function VideoCreatorPage() {
     ayahMap.stop();
     const inParts = !uploadTags?.clip && studio.mode !== 'public' && (isLongAudio(seconds) || matchesInParts(seconds));
     const again = matchAfterCut(matchOnScreen.current, { seconds, left, inParts });
-    if (again === 'whole') matchUploadOnMeasure.current = { key, seconds, again: true };
+    if (again === 'whole') awaitMatch({ key, seconds, again: true });
     // In parts, the mapping effect takes it up once the cut's pauses are known.
     if (again === 'parts') mapCandidate.current = key;
     if (again !== 'whole') {
