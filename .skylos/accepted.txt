@@ -131,6 +131,17 @@ src/app/api/audio/proxy/route.test.ts  SKY-A101  1
 # other route still blocks.
 src/app/api/audio/long/route.ts  SKY-D280  1
 
+# Fetching a recitation from a link (`POST /api/audio/url`), accepted by the
+# owner on 2026-12-11. Built like the long-recording trim above: it refuses a
+# public studio outright, sits behind the STUDIO_TOKEN middleware like every
+# route, and takes only a same-origin POST carrying the studio's
+# X-Requested-With header (`fromStudio`), so no other site can make the server
+# download for it; links to this machine or its network are refused before
+# yt-dlp runs. The rule accepts only next-auth or Clerk as a route-local guard;
+# adding one would protect nothing more. SKY-D280 on any other route still
+# blocks.
+src/app/api/audio/url/route.ts  SKY-D280  1
+
 # The TikTok drafts routes, accepted by the owner on 2026-11-10.
 #
 # SKY-D280 on the five that act for a signed-in person (state, init, chunk,
