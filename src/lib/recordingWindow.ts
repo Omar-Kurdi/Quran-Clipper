@@ -53,6 +53,17 @@ export function withCutOut(window: RecordingWindow | null | undefined, span: Spa
   return { start: base.start, end: base.end, cuts };
 }
 
+/**
+ * The window once every one of `spans` (all on the audio's clock as it is
+ * now) is cut out. Last first, so each is read on a clock the cuts before it
+ * have not moved.
+ */
+export function withCutsOut(window: RecordingWindow | null | undefined, spans: Span[], duration: number): RecordingWindow {
+  let next = window ?? { start: 0, end: duration };
+  for (const span of [...spans].sort((a, b) => b.start - a.start)) next = withCutOut(next, span, duration);
+  return next;
+}
+
 /** The stretches of the original a window keeps, in order: what is cut from the original to make its audio again. */
 export function keptStretches(window: RecordingWindow): Span[] {
   const kept: Span[] = [];

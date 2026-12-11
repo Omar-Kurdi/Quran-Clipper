@@ -26,7 +26,7 @@ import { muxArgs, sentAudioWindow, type RenderSpec } from './serverRender';
 const STALL_MS = 120_000;
 const POLL_MS = 1000;
 
-const executable = (file: string) => {
+export const executable = (file: string) => {
   try {
     accessSync(file, constants.X_OK);
     return statSync(file).isFile();
@@ -35,7 +35,7 @@ const executable = (file: string) => {
   }
 };
 
-const onPath = (names: string[]) => {
+export const onPath = (names: string[]) => {
   const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
   for (const name of names) {
     for (const dir of dirs) {

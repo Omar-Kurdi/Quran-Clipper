@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fromOriginal, keptStretches, normalizeWindow, stretchOf, toOriginal, windowOf, withCutOut } from './recordingWindow';
+import { fromOriginal, keptStretches, normalizeWindow, stretchOf, toOriginal, windowOf, withCutOut, withCutsOut } from './recordingWindow';
 
 // A 36-min recording trimmed to start at 28.6 s, then 1:3 (40-45 s of the audio) deleted with its audio.
 const trimmed = { start: 28.6, end: 2171.2 };
@@ -44,5 +44,19 @@ describe('a recording with a stretch cut from its middle', () => {
   it('keeps a saved window\'s cuts and drops what is not one', () => {
     expect(normalizeWindow({ start: 0, end: 10, cuts: [{ start: 2, end: 3 }, { start: 9, end: 12 }, 'x'] })).toEqual({ start: 0, end: 10, cuts: [{ start: 2, end: 3 }] });
     expect(normalizeWindow({ start: 5, end: 5 })).toBeNull();
+  });
+});
+
+describe('several stretches cut out at once', () => {
+  it('reads every one on the clock the audio had before any was cut', () => {
+    // 0-10 s and 50-60 s of a 100 s recording trimmed to start at 20 s of its original.
+    const window = withCutsOut({ start: 20, end: 120 }, [{ start: 0, end: 10 }, { start: 50, end: 60 }], 100);
+    expect(window.cuts).toEqual([{ start: 20, end: 30 }, { start: 70, end: 80 }]);
+    expect(keptStretches(window)).toEqual([{ start: 30, end: 70 }, { start: 80, end: 120 }]);
+  });
+
+  it('cuts the same as one at a time, later first', () => {
+    const spans = [{ start: 5, end: 8 }, { start: 30, end: 40 }];
+    expect(withCutsOut(null, spans, 90)).toEqual(withCutOut(withCutOut(null, spans[1], 90), spans[0], 90));
   });
 });

@@ -155,6 +155,11 @@ export const en = {
     pickFolderHelp: 'Lists the recordings in a folder to pick one, and keeps the folder’s name with the project. Your browser may ask to let the page see the folder: only the file you pick is used.',
     folderListed: (count: number) => `${count} recording${count === 1 ? '' : 's'} in this folder: pick one.`,
     folderEmpty: 'No audio or video in that folder.',
+    urlLabel: 'Or paste a link',
+    urlHelp: 'YouTube, SoundCloud, or any page or file with a recitation. Only the audio is downloaded, even from a video.',
+    urlFetch: 'Fetch',
+    urlFetching: 'Fetching…',
+    urlFailed: (reason: string) => `Could not fetch that link: ${reason}`,
     trimStepTitle: 'Trim it first',
     trimStepBody: 'Optional: cut silence or talk off either end, so the video opens on the recitation.',
     trimStepButton: 'Trim audio',
@@ -599,6 +604,10 @@ export const en = {
     notYetExported: (n: number) => `Clips not yet exported (${n})`
   },
   timeline: {
+    notQuran: 'Not Quran',
+    notQuranTitle: (length: string) => `No Quran was heard here (${length}): talk, silence or anything else. Cut it out, or make clips without it.`,
+    cutNotQuran: (n: number) => (n === 1 ? 'Cut out the part that is not Quran' : `Cut out the ${n} parts that are not Quran`),
+    clipsWithoutNotQuran: (n: number) => (n === 1 ? 'Make 1 clip without them' : `Make ${n} clips without them`),
     overview: 'The whole recording',
     overviewTitle: 'The whole recording: press or drag to bring that part into view',
     opening: { istiadha: 'Isti\'adha', basmala: 'Basmala' },

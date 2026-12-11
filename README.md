@@ -559,6 +559,7 @@ an optional capability, and the app degrades cleanly without it.
 | `RENDER_CHROME_FLAGS` | — | — | Extra flags for it, e.g. `--use-angle=vulkan --enable-features=Vulkan` for a GPU. |
 | `RENDER_FFMPEG` | background renders | `ffmpeg` on the `PATH` | Adds the recitation to the rendered picture. |
 | `RENDER_ENABLED` | background renders in production | — | `1` to allow them under `next start`; development always allows them. |
+| `YT_DLP` | [a recording from a link](#using-the-studio) | found | The yt-dlp that fetches a link's audio. Otherwise the one `./install.sh` puts in `asr-service/.venv`, then `yt-dlp` on the `PATH`. |
 
 > **Do not leave `DATABASE_URL` set to a placeholder.** The app checks whether the variable is
 > set, not whether it works — so `postgres://USER:PASSWORD@HOST:PORT/DATABASE` skips the
@@ -858,6 +859,12 @@ Source shows one way in at a time, chosen at the top: **Built-in reciter** or **
 2. **My recording**: drop or choose your own recitation — audio **or video** — pick a timing
    engine, then **Match recording** (or **Time it by hand**). For a video, its audio drives the
    timing and a checkbox offers the footage as the background, synced to playback.
+   Or **paste a link** -- YouTube, SoundCloud, or any page or file yt-dlp can read -- and
+   **Fetch**: the server downloads its audio only, even from a video, and it is taken as an
+   upload is (local studio only; needs yt-dlp, which `./install.sh` installs). Once matched,
+   any stretch of more than about four seconds with no Quran heard in it -- talk, a reminder,
+   an advert -- is shaded **Not Quran** on the timeline, with buttons to cut all of them out or
+   to make clips of the recitation between them.
    - **Local** detects the passage from the audio and times every word locally.
    - **Local + QUL** does the same, and also uses QUL's word roots and repeated phrases to find
      the passage. See [QUL data](#mushaf-fonts-and-qul-data).
@@ -1087,6 +1094,7 @@ App routes:
 | `GET` | `/api/background/match?seconds=&orientation=` | A Pexels background about as long as a matched clip |
 | `GET` | `/api/tiktok/connect`, `/api/tiktok/callback` | TikTok sign-in, in a pop-up |
 | `POST` | `/api/tiktok/{state,init,chunk,status,disconnect}` | Sending a render to TikTok drafts (same-origin) |
+| `POST` | `/api/audio/url` | A link's audio, fetched with yt-dlp, as an MP3 (local studio only) |
 | `POST`, `GET` | `/api/audio/long` | Reads and cuts a recording too long to trim in the browser (local studio only) |
 | `GET` `POST` | `/api/projects` | List / save projects |
 | `DELETE` | `/api/projects?id=` | Delete one saved project (`404` if it is already gone) |
