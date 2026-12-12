@@ -556,6 +556,7 @@ export const ar: Dictionary = {
     ruku: (number, of) => `الركوع ${number} من ${of}`,
     part: (part, parts) => `الجزء ${part} من ${parts}`,
     reopened: 'هذا التسجيل محفوظ في المشاريع، ففُتح بتعليقاته ومقاطعه.',
+    matchAgain: 'طابِق من جديد',
     madeMany: n => (n === 1 ? 'صُنع مقطع واحد: هو في لسانه.' : n === 2 ? 'صُنع مقطعان: كل منهما في لسانه.' : n <= 10 ? `صُنعت ${n} مقاطع: كل منها في لسانه.` : `صُنع ${n} مقطعًا: كل منها في لسانه.`),
     startEnd: 'البداية',
     endEnd: 'النهاية',
@@ -692,6 +693,12 @@ export const ar: Dictionary = {
       count === 1
         ? 'الترجمة الأخرى مخفيّة ما دام هذا الخيار مفعّلًا: معاني الكلمات مصدرها إنجليزيّ واحد كلمةً كلمة، فستعرض السطر نفسه حرفيًّا. أزل التحديد لتحريرها وحدها.'
         : `${count} ترجمات أخرى مخفيّة ما دام هذا الخيار مفعّلًا: معاني الكلمات مصدرها إنجليزيّ واحد كلمةً كلمة، فستعرض السطر نفسه حرفيًّا. أزل التحديد لتحريرها وحدها.`,
+    translationCutStart: 'تبدأ',
+    translationCutEnd: 'تنتهي',
+    translationCutEarlier: 'كلمة قبل',
+    translationCutLater: 'كلمة بعد',
+    translationCutAuto: 'تقسيم تلقائي',
+    translationLocked: 'الترجمة المنشورة كما هي. يمكن فقط تغيير موضع قطعها لهذا المقطع.',
     wordByWord: 'كلمة كلمة',
     wordByWordFrom: (language, provider) => `${language} · ${provider}`,
     tafsir: 'التفسير',

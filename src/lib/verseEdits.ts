@@ -11,6 +11,8 @@
 
 import { VerseData, VerseWord, SURAHS_LIST } from '@/lib/quranData';
 import { isOpening } from '@/lib/openings';
+import { DEFAULT_TRANSLATION_ID, publishedText, translationSpan } from '@/lib/translations';
+import { piecesOf, Span } from '@/lib/translationSplit';
 
 /** Timeline values are stored to one decimal; keeping that in one place stops drift. */
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -150,36 +152,6 @@ export function reorder(verses: VerseData[], from: number, to: number): VerseDat
 }
 
 /**
- * Corrects one of the *additional* translations on a caption.
- *
- * The first translation is the caption's own `translation` field, overridden by
- * `displayTranslation`; the rest live in `translations`, keyed by quran.com
- * resource id, which is where the card reads them from. They had no editor at
- * all, so a second language could be put on screen and not fixed.
- *
- * Only the selected caption's copy changes. These are stored per caption -- a
- * repeated phrase is two captions of the same ayah -- so correcting one does
- * not silently rewrite the other.
- */
-export function setTranslationText(
-  verses: VerseData[],
-  index: number,
-  id: string,
-  value: string
-): VerseData[] {
-  const current = verses[index];
-  if (!current) return verses;
-  const shown = current.displayTranslations?.[id] ?? current.translations?.[id] ?? '';
-  if (shown === value) return verses;
-  const updated = [...verses];
-  updated[index] = {
-    ...current,
-    displayTranslations: { ...(current.displayTranslations || {}), [id]: value }
-  };
-  return updated;
-}
-
-/**
  * Edits the brief tafsir shown with the selected caption.
  *
  * Unlike a translation's correction, this is not one caption's: the tafsir is
@@ -211,26 +183,81 @@ export function setTafsirText(
   return changed ? updated : verses;
 }
 
+/** A caption with `id`'s cut set to `span`, or back to the studio's own split for null. */
+function withCut(verse: VerseData, id: string, span: Span | null): VerseData {
+  const { [id]: _cut, ...cuts } = verse.translationCuts || {};
+  const { [id]: _line, ...lines } = verse.displayTranslations || {};
+  const next: VerseData = {
+    ...verse,
+    translationCuts: span ? { ...cuts, [id]: span } : Object.keys(cuts).length ? cuts : undefined,
+    // A line made by hand before the cuts is replaced by the cut, not kept beside it.
+    displayTranslations: Object.keys(lines).length ? lines : undefined
+  };
+  if (id === DEFAULT_TRANSLATION_ID) next.displayTranslation = '';
+  return next;
+}
+
 /**
- * Sets a caption's own translation line.
+ * Moves one end of a caption's translation by a piece of the published text.
  *
- * Translation only. The Arabic is never set by hand: it is the corpus's text
- * for the verse key and nothing else, which the Quran Foundation's terms
- * require and which is right on its own merits -- retyped Arabic was the one
- * path by which a caption's words could disagree with the mushaf. What a
- * caption *can* change is which of the ayah's words are on screen; see
- * `toggleWord`.
+ * The text is never typed: what a caption shows is always a run of the
+ * translator's sentence, and where it starts and ends is the only thing that
+ * can be chosen. When the caption before (for the start) or after (for the
+ * end) is the same ayah and meets this one at that cut, it moves too, so the
+ * parts of the ayah go on meeting and no words fall between them. A cut that
+ * would empty either caption does not move.
  */
-export function setText(
+export function moveTranslationCut(
   verses: VerseData[],
   index: number,
-  field: 'translation',
-  value: string
+  id: string,
+  edge: 'start' | 'end',
+  by: number
 ): VerseData[] {
+  const current = verses[index];
+  if (!current || !by) return verses;
+  const { published, span } = translationSpan(current, id);
+  if (!published) return verses;
+  const count = piecesOf(published);
+  const own: Span = span ?? [0, count];
+  const moved: Span = edge === 'start' ? [own[0] + by, own[1]] : [own[0], own[1] + by];
+  if (moved[0] < 0 || moved[1] > count || moved[1] <= moved[0]) return verses;
+
   const updated = [...verses];
-  const current = updated[index];
-  if (!current || field !== 'translation') return verses;
-  updated[index] = { ...current, translation: value, displayTranslation: value };
+  updated[index] = withCut(current, id, moved);
+  const at = edge === 'start' ? index - 1 : index + 1;
+  const follow = followingCut(verses[at], current, id, { edge, own, moved });
+  if (follow === 'refused') return verses;
+  if (follow) updated[at] = withCut(verses[at], id, follow);
+  return updated;
+}
+
+/**
+ * Where the caption beside a moved cut goes with it: the next part of the
+ * same ayah, when it met this one at that cut. Null when it did not, and
+ * 'refused' when following would leave it nothing.
+ */
+function followingCut(
+  beside: VerseData | undefined,
+  current: VerseData,
+  id: string,
+  { edge, own, moved }: { edge: 'start' | 'end'; own: Span; moved: Span }
+): Span | null | 'refused' {
+  const published = publishedText(current, id);
+  if (!beside || beside.verseKey !== current.verseKey || publishedText(beside, id) !== published) return null;
+  const theirs = translationSpan(beside, id).span ?? [0, piecesOf(published)];
+  const meets = edge === 'start' ? theirs[1] === own[0] : theirs[0] === own[1];
+  if (!meets) return null;
+  const follow: Span = edge === 'start' ? [theirs[0], moved[0]] : [moved[1], theirs[1]];
+  return follow[1] > follow[0] ? follow : 'refused';
+}
+
+/** Gives a caption's translation back to the studio's own split. */
+export function resetTranslationCut(verses: VerseData[], index: number, id: string): VerseData[] {
+  const current = verses[index];
+  if (!current || !translationSpan(current, id).chosen) return verses;
+  const updated = [...verses];
+  updated[index] = withCut(current, id, null);
   return updated;
 }
 
@@ -271,6 +298,7 @@ export function setVerseNumber(verses: VerseData[], index: number, value: number
     words: [],
     translations: undefined,
     displayTranslations: undefined,
+    translationCuts: undefined,
     displayTafsir: undefined
   };
   return updated;
@@ -313,7 +341,12 @@ export function toggleWord(verses: VerseData[], verseIndex: number, wordIndex: n
     idx === wordIndex ? { ...word, excluded: !word.excluded } : word
   );
   const displayTextUthmani = words.filter(w => !w.excluded).map(w => w.arabic).join(' ');
-  updated[verseIndex] = { ...updated[verseIndex], words, displayTextUthmani };
+  // The words on screen decide where the translation is cut, so a cut chosen
+  // for the old ones goes, and the studio splits for the new ones.
+  updated[verseIndex] = {
+    ...updated[verseIndex], words, displayTextUthmani,
+    translationCuts: undefined, displayTranslation: '', displayTranslations: undefined
+  };
   return updated;
 }
 

@@ -1493,6 +1493,29 @@ def _read_out_ahead(decoded: str, ref_words: list[tuple[str, int, str]], first: 
     )
 
 
+def _read_out_before(decoded: str, ref_words: list[tuple[str, int, str]], start: int, end: int, floor: int) -> int:
+    """Where the first phrase's claim `start`-`end` really starts: the earliest ayah before it that it read out, or `start`.
+
+    The first phrase may not reach back into an earlier ayah on the matcher's
+    say-so alone, because detection can start the reference an ayah early. But
+    a reciter says a short first ayah in one breath with the next -- Ad-Duha's
+    «وَٱلضُّحَىٰ» before 93:2 -- and the window is claimed from 93:2, as a phrase
+    never spans an ayah, so 93:1 was dropped as never recited. Taken back only
+    where the read-out matches better with the earlier ayahs in front, as
+    `_read_out_ahead` does between phrases, and never below `floor`: the
+    leading ayahs a built-in passage is aligned with were recited before it.
+    """
+    best, best_ratio = start, _match_ratio(decoded, ref_words, start, end)
+    first = start - 1
+    while first >= floor and start - first <= MAX_PHRASE_WORDS:
+        if first == 0 or ref_words[first - 1][0] != ref_words[first][0]:
+            ratio = _match_ratio(decoded, ref_words, first, end)
+            if ratio > best_ratio:
+                best, best_ratio = first, ratio
+        first -= 1
+    return best
+
+
 def _unclaimed_between(decode, boundaries, previous_end: float, next_start: float, cursor: int) -> str | None:
     """Read-out of the window(s) no assignment claimed between two segments."""
     if next_start <= previous_end:
@@ -1510,6 +1533,7 @@ def _absorb_orphan_words(
     ref_words: list[tuple[str, int, str]],
     decode=None,
     boundaries: list[float] | None = None,
+    floor: int = 0,
 ) -> list[tuple[int, int, float, float, float]]:
     """Give reference words no phrase claimed to whichever neighbour loses least.
 
@@ -1625,6 +1649,15 @@ def _absorb_orphan_words(
                 " ".join(ref_words[w][2] for w in range(first, start)),
             )
             repaired[0] = (first, end, _match_ratio(decodes[0], ref_words, first, end), phrase_start, phrase_end)
+        start = repaired[0][0]
+        earlier = _read_out_before(decodes[0], ref_words, start, end, floor)
+        if earlier < start:
+            log.info(
+                "phrase %.2f-%.2fs reads out %d word(s) of the ayah(s) before its own: %r",
+                phrase_start, phrase_end, start - earlier,
+                " ".join(ref_words[w][2] for w in range(earlier, start)),
+            )
+            repaired[0] = (earlier, end, _match_ratio(decodes[0], ref_words, earlier, end), phrase_start, phrase_end)
 
     # A tail the last phrase decoded badly enough to fall short of -- there is
     # no next segment to weigh it against, and nothing else can ever carry it.
@@ -2118,7 +2151,9 @@ def assign_phrase_ranges_by_decode(
         )
         furthest = max(furthest, end)
 
-    return _finish_before_restart(_absorb_orphan_words(assignments, decodes, ref_words, decode, boundaries), decodes, ref_words)
+    return _finish_before_restart(
+        _absorb_orphan_words(assignments, decodes, ref_words, decode, boundaries, floor=heard_before), decodes, ref_words
+    )
 
 
 #: The mushaf's own annotation of where a reciter may stop, which is the

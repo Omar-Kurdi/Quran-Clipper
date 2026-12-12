@@ -236,5 +236,26 @@ check(
     detail=f"got {[(s, e) for s, e, *_ in repaired]}",
 )
 
+# A short first ayah said in one breath with the next: Obaida Muwaffaq's Ad-Duha
+# opens «وَالضُّحَى وَاللَّيْلِ إِذَا سَجَى» as one window, claimed from 93:2 as a
+# phrase never spans an ayah, and 93:1 was dropped as never recited.
+print("\nthe first phrase -- an earlier ayah it read out")
+DUHA = "وَالضُّحَى وَاللَّيْلِ إِذَا سَجَى"
+duha = corpus.words_for_range(93, 1, 3)
+taken = align._absorb_orphan_words([(2, 3, 0.66, 4.56, 9.65)], [DUHA], duha)
+check(
+    "93:1 is taken back with 93:2",
+    ok=taken[0][0] == 0,
+    detail=f"starts at {duha[taken[0][0]][0]}:{duha[taken[0][0]][1] + 1}",
+)
+check(
+    "but not below the ayahs a passage was told were heard before it",
+    ok=align._absorb_orphan_words([(2, 3, 0.66, 4.56, 9.65)], [DUHA], duha, floor=1)[0][0] == 1,
+)
+check(
+    "nor an ayah before it that the phrase did not read out",
+    ok=align._absorb_orphan_words([(2, 3, 0.66, 4.56, 9.65)], ["إِذَا سَجَى"], duha)[0][0] == 1,
+)
+
 print(f"\n{'FAILED: ' + ', '.join(FAILED) if FAILED else 'all checks passed'}")
 sys.exit(1 if FAILED else 0)

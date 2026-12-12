@@ -334,6 +334,8 @@ export default function VideoCreatorPage() {
    */
   const [matchStatus, setMatchStatus] = useState<{
     text: string; tone: 'info' | 'error';
+    /** Offers Match again: a recording reopened from Projects keeps the captions it was saved with until asked. */
+    again?: boolean;
   } | null>(null);
   /** Where a match under way has got to, step by step, for its progress card (`matchSteps.ts`); null when none is. */
   const [matchRun, setMatchRun] = useState<MatchRun | null>(null);
@@ -1223,7 +1225,7 @@ export default function VideoCreatorPage() {
     const kept = typeof row.audioKey === 'string' && row.audioKey ? row.audioKey : key;
     if (!(await storeProjectAudio(kept, file))) return null;
     await handleLoadSavedProject({ ...row, audioKey: kept });
-    setMatchStatus({ text: t.clips.reopened, tone: 'info' });
+    setMatchStatus({ text: t.clips.reopened, tone: 'info', again: true });
     return { key: kept, verses: Array.isArray(row.versesJson) && row.versesJson.length > 0 };
   };
 
@@ -1515,36 +1517,46 @@ export default function VideoCreatorPage() {
     const verse = verses[selectedIndex];
     if (verse) await cutLongSpans([{ start: verse.startTime, end: verse.endTime }]);
   };
-  /** `spans` of a long recording cut out of the file itself, as `cutLongCaption` cuts one. */
+  /**
+   * `spans` of a long recording cut out of the file itself, as `cutLongCaption`
+   * cuts one -- and of a shorter upload too, when its stretches that are not
+   * Quran are cut out: joined here rather than by the server, so its clips are
+   * still cut from it as from any trimmed recording, which an edit would bar.
+   */
   const cutLongSpans = async (requested: { start: number; end: number }[]) => {
     const file = customAudioFile;
     const long = playable.long;
     if (!file || longCut.busy) return;
-    if (!long) return setLongCut({ busy: false, note: t.editAudio.cutLongReading });
+    const whole = long?.duration ?? (isLongAudio(customAudioDuration) ? 0 : customAudioDuration);
+    if (!(whole > 0)) return setLongCut({ busy: false, note: t.editAudio.cutLongReading });
     const spans = requested
-      .map(each => ({ start: Math.max(0, each.start), end: Math.min(long.duration, each.end) }))
+      .map(each => ({ start: Math.max(0, each.start), end: Math.min(whole, each.end) }))
       .filter(each => each.end - each.start >= 0.05)
       .sort((a, b) => a.start - b.start);
-    const kept = keptBetween(spans, long.duration);
+    const kept = keptBetween(spans, whole);
     if (!kept.length || !spans.length) return;
     setLongCut({ busy: true, note: t.editAudio.cutLongWorking });
+    if (!long) setMatchStatus({ text: t.editAudio.rendering, tone: 'info' });
     try {
-      const blob = await keepLongStretches(file, long, kept);
-      const cutFile = new File([blob], `${file.name.replace(/\.[^./]+$/, '') || 'audio'}-cut.mp3`, { type: 'audio/mpeg' });
+      const cutFile = long
+        ? new File([await keepLongStretches(file, long, kept)], `${file.name.replace(/\.[^./]+$/, '') || 'audio'}-cut.mp3`, { type: 'audio/mpeg' })
+        : buildKeptFile(await decodeAudioFile(file), kept, file.name).file;
       const duration = kept.reduce((sum, each) => sum + each.end - each.start, 0);
-      const edit = withCuts(NO_EDIT, spans, long.duration);
+      const edit = withCuts(NO_EDIT, spans, whole);
       adoptCutOfUpload({ file: cutFile, url: URL.createObjectURL(cutFile), duration }, {
         verses: prev => retime(prev, NO_EDIT, edit),
         lane: segments => segments
           .map(segment => ({ ...segment, start: toEdited(segment.start, edit), end: toEdited(segment.end, edit) }))
           .filter(segment => segment.end - segment.start >= 0.05),
-        window: withCutsOut(trimWindow, spans, long.duration),
+        window: withCutsOut(trimWindow, spans, whole),
         // A background video cannot follow a cut from the middle; it plays on from where it was.
         videoShift: 0,
       });
       setLongCut({ busy: false, note: t.editAudio.cutLongDone(formatDuration(duration)) });
+      if (!long) setMatchStatus({ text: t.editAudio.cutLongDone(formatDuration(duration)), tone: 'info' });
     } catch (err) {
       setLongCut({ busy: false, note: t.editAudio.failed((err as Error).message) });
+      if (!long) setMatchStatus({ text: t.editAudio.failed((err as Error).message), tone: 'error' });
     }
   };
 
@@ -2128,7 +2140,12 @@ export default function VideoCreatorPage() {
       setVerses(prev =>
         prev.map(verse => {
           const extra = arrived[verse.verseKey];
-          return extra ? { ...verse, translations: { ...verse.translations, ...extra } } : verse;
+          if (!extra) return verse;
+          // The default arrives only for a caption whose own `translation` was
+          // overwritten by a hand edit (`missingTranslationIds`): put the
+          // published text back there too, so the project saves it.
+          const published = extra[DEFAULT_TRANSLATION_ID];
+          return { ...verse, ...(published ? { translation: published } : {}), translations: { ...verse.translations, ...extra } };
         })
       );
     })();
@@ -2724,6 +2741,11 @@ export default function VideoCreatorPage() {
   const makeClips = async (stretches: { start: number; end: number }[]) => {
     const file = customAudioFile;
     if (!file || !stretches.length) return;
+    // Cut from the recording as it is: an edit's stretches are on another clock.
+    if (isEdited(audioEditRef.current)) {
+      setMatchStatus({ text: t.clips.editFirst, tone: 'error' });
+      return;
+    }
     setMatchStatus({ text: t.clips.cutting, tone: 'info' });
     try {
       const { tags } = await saveRecordingForClip(file);
@@ -3818,7 +3840,8 @@ export default function VideoCreatorPage() {
   /** Every stretch that is not Quran cut out: as an edit of a recording that can be edited, from the file itself for a long one. */
   const cutNotQuran = () => {
     if (!notQuran.length) return;
-    if (canEditAudio) {
+    // An upload not yet edited is cut itself, so clips can still be made from it; an edited one is cut in its edit.
+    if (canEditAudio && !(customAudioFile && !isEdited(audioEditRef.current))) {
       const current = audioEditRef.current;
       void applyAudioEdit(withCuts(current, notQuran.map(span => ({ start: toSource(span.start, current, 'start'), end: toSource(span.end, current, 'end') }))));
       return;
@@ -3993,6 +4016,11 @@ export default function VideoCreatorPage() {
         : 'bg-amber-500/10 border border-amber-500/20 text-amber-300'
     }`}>
       <span className="flex-1">{matchStatus.text}</span>
+      {matchStatus.again && (customAudioFile || customAudioUrl) && (
+        <Button icon={<Sparkles className="w-3.5 h-3.5 text-amber-400" />} onClick={handleAutoMatchUploadedAudio}>
+          {t.clips.matchAgain}
+        </Button>
+      )}
     </div>
   );
 
@@ -4747,13 +4775,13 @@ export default function VideoCreatorPage() {
                     verses={verses}
                     index={selectedIndex}
                     isActive={selectedIndex === activeVerseIndex}
-                    onText={edit.text}
                     ayahNumberAtEnd={placementOf(canvasConfig.ayahNumberPlacement) === 'end'}
                     translationIds={canvasConfig.translationIds?.length ? canvasConfig.translationIds : [DEFAULT_TRANSLATION_ID]}
                     onTranslationIds={ids => setCanvasConfig(prev => ({ ...prev, translationIds: ids }))}
                     showTranslation={canvasConfig.showTranslation}
                     onShowTranslation={on => setCanvasConfig(prev => ({ ...prev, showTranslation: on }))}
-                    onTranslationText={edit.translationText}
+                    onTranslationCut={edit.translationCut}
+                    onResetTranslationCut={edit.resetTranslationCut}
                     tafsir={canvasConfig.showTafsir ? tafsir.texts : undefined}
                     onTafsirText={setTafsir}
                     translationFollowsWords={!!canvasConfig.translationFollowsWords}

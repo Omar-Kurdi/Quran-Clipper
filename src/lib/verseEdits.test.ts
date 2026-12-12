@@ -15,14 +15,15 @@ import {
   ensureWords,
   splitSegment,
   mergeWithNext,
-  setTranslationText,
-  setText,
+  moveTranslationCut,
+  resetTranslationCut,
   setVerseNumber,
   fillFromCorpus,
   setRepeat,
   shiftTimeline,
 } from './verseEdits';
 import type { VerseData } from './quranData';
+import { captionText } from './translations';
 
 const verse = (verseKey: string, startTime: number, endTime: number, textUthmani = 'أ ب ج'): VerseData => ({
   verseNumber: Number(verseKey.split(':')[1]),
@@ -525,49 +526,86 @@ describe('extra translations', () => {
   });
 });
 
-describe('setTranslationText', () => {
-  it('writes a correction onto the selected caption only', () => {
-    const verses = timeline();
-    const next = setTranslationText(verses, 1, '85', 'اردو');
-    expect(next[1].displayTranslations).toEqual({ '85': 'اردو' });
-    // A repeated phrase is two captions of the same ayah; correcting one must
-    // not rewrite the other.
-    expect(next[0].displayTranslations).toBeUndefined();
-    expect(next[2].displayTranslations).toBeUndefined();
+describe('moving where a translation is cut', () => {
+  const translation = 'Say, "He is Allah, the One."';
+  const words = ['قُلْ', 'هُوَ', 'ٱللَّهُ', 'أَحَدٌ'].map(arabic => ({ arabic, translation: '' }));
+  const showing = (from: number, to: number) => words.map((w, i) => ({ ...w, excluded: i < from || i > to }));
+  /** Al-Ikhlas 112:1 in two captions: "Say," and the rest. */
+  const halves = (): VerseData[] => [
+    { ...verse('112:1', 0, 2), translation, words: showing(0, 0) },
+    { ...verse('112:1', 2, 5), translation, words: showing(1, 3) },
+    verse('112:2', 5, 8)
+  ];
+  const text = (v: VerseData) => captionText(v, '20').text;
+
+  it('moves the next part of the ayah with it, so no words fall between them', () => {
+    const next = moveTranslationCut(halves(), 0, '20', 'end', 1);
+    expect(text(next[0])).toBe('Say, "He');
+    expect(text(next[1])).toBe('is Allah, the One."');
+    expect(next[2].translationCuts).toBeUndefined();
   });
 
-  it('leaves the fetched text alone, so a re-fetch still refreshes it', () => {
-    const verses = timeline();
-    verses[0] = { ...verses[0], translations: { '20': 'fetched' } };
-    const next = setTranslationText(verses, 0, '20', 'corrected');
-    expect(next[0].translations).toEqual({ '20': 'fetched' });
-    expect(next[0].displayTranslations).toEqual({ '20': 'corrected' });
+  it('moves the part before with it when the start moves', () => {
+    const next = moveTranslationCut(halves(), 1, '20', 'start', 1);
+    expect(text(next[0])).toBe('Say, "He');
+    expect(text(next[1])).toBe('is Allah, the One."');
   });
 
-  it('keeps corrections already made to other translations', () => {
-    const verses = timeline();
-    verses[0] = { ...verses[0], displayTranslations: { '20': 'kept' } };
-    const next = setTranslationText(verses, 0, '85', 'added');
-    expect(next[0].displayTranslations).toEqual({ '20': 'kept', '85': 'added' });
+  it('refuses to leave either caption with nothing', () => {
+    const verses = halves();
+    // "Say," is one piece: its end cannot come before its start.
+    expect(moveTranslationCut(verses, 0, '20', 'end', -1)).toBe(verses);
+    // Nor take the part before down to nothing by starting earlier.
+    expect(moveTranslationCut(verses, 1, '20', 'start', -1)).toBe(verses);
+    // Nor end past the ayah's last word.
+    const atEnd = [{ ...verse('112:1', 0, 2), translation, words: showing(0, 2), translationCuts: { '20': [0, 6] as [number, number] } }];
+    expect(moveTranslationCut(atEnd, 0, '20', 'end', 1)).toBe(atEnd);
   });
 
-  it('changes nothing when the text is what is already shown', () => {
-    const verses = timeline();
-    verses[0] = { ...verses[0], translations: { '20': 'same' } };
-    // Typing the fetched text back is not a correction.
-    expect(setTranslationText(verses, 0, '20', 'same')).toBe(verses);
+  it('leaves a caption of another ayah alone', () => {
+    const next = moveTranslationCut(halves(), 1, '20', 'end', -1);
+    expect(next[2].translationCuts).toBeUndefined();
   });
 
-  it('ignores an index that is not there', () => {
-    const verses = timeline();
-    expect(setTranslationText(verses, 9, '20', 'x')).toBe(verses);
+});
+
+describe('what a moved translation cut keeps', () => {
+  const translation = 'Say, "He is Allah, the One."';
+  const words = ['قُلْ', 'هُوَ', 'ٱللَّهُ', 'أَحَدٌ'].map(arabic => ({ arabic, translation: '' }));
+  const showing = (from: number, to: number) => words.map((w, i) => ({ ...w, excluded: i < from || i > to }));
+  const halves = (): VerseData[] => [
+    { ...verse('112:1', 0, 2), translation, words: showing(0, 0) },
+    { ...verse('112:1', 2, 5), translation, words: showing(1, 3) }
+  ];
+  const text = (v: VerseData) => captionText(v, '20').text;
+
+  it('stores where the cut is, never the text', () => {
+    const next = moveTranslationCut(halves(), 0, '20', 'end', 1);
+    expect(next[0].translationCuts).toEqual({ '20': [0, 2] });
+    expect(next[0].translation).toBe(translation);
+    expect(next[0].displayTranslation).toBe('');
   });
 
-  it('leaves the primary translation alone', () => {
-    // The first translation is the caption's own field; this only ever touches
-    // the keyed map beside it.
-    const next = setTranslationText(timeline(), 0, '85', 'other');
-    expect(next[0].translation).toBe('text');
+  it('replaces a line made by hand before the cuts', () => {
+    const verses = halves();
+    verses[0] = { ...verses[0], displayTranslation: 'Say,' };
+    const next = moveTranslationCut(verses, 0, '20', 'end', 1);
+    expect(next[0].displayTranslation).toBe('');
+    expect(text(next[0])).toBe('Say, "He');
+  });
+
+  it('goes back to the studio’s own split', () => {
+    const moved = moveTranslationCut(halves(), 0, '20', 'end', 1);
+    const reset = resetTranslationCut(moved, 0, '20');
+    expect(reset[0].translationCuts).toBeUndefined();
+    expect(text(reset[0])).toBe('Say,');
+    expect(resetTranslationCut(reset, 0, '20')).toBe(reset);
+  });
+
+  it('is dropped when the words on screen change, and the new ones are split afresh', () => {
+    const moved = moveTranslationCut(halves(), 0, '20', 'end', 1);
+    const toggled = toggleWord(moved, 0, 1);
+    expect(toggled[0].translationCuts).toBeUndefined();
   });
 });
 
@@ -614,20 +652,6 @@ describe('fitting a loaded passage into an uploaded recording', () => {
 
 
 describe('the Arabic is not editable', () => {
-  it('refuses to set it, whatever is asked', () => {
-    // Narrowed in the type too; this is the runtime guard behind it, for a
-    // caller that goes around the type.
-    const verses = timeline();
-    const asked = setText(verses, 0, 'textUthmani' as 'translation', 'نص آخر');
-    expect(asked).toBe(verses);
-  });
-
-  it('still sets a caption’s own translation line', () => {
-    const next = setText(timeline(), 0, 'translation', 'mine');
-    expect(next[0].translation).toBe('mine');
-    expect(next[0].textUthmani).toBe('أ ب ج');
-  });
-
   it('adds a segment with no text rather than a stand-in ayah', () => {
     // It used to insert the basmala labelled as whichever ayah came next --
     // a wrong ayah that could only be corrected by retyping it.

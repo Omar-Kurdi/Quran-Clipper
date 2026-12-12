@@ -14,6 +14,8 @@
  * either field directly.
  */
 
+import { autoSpan, clampSpan, sliceText, spanEndsText, spanOfLine, splitsTranslation, Span } from './translationSplit';
+
 /**
  * The id that a caption's own `translation` field already holds.
  *
@@ -196,27 +198,37 @@ export const WORD_BY_WORD_PROVIDER = 'quran.com';
 /**
  * Where the text in a translation slot came from.
  *
- * Carried alongside the text because the label depends on it: a hand
- * correction is the user's own words for that edition and keeps the edition's
+ * Carried alongside the text because the label depends on it: a split chosen
+ * in the studio is still that edition's own words and keeps the edition's
  * name, while the gloss line belongs to a different work and has to say so.
  */
 export type CaptionTextSource = 'correction' | 'words' | 'fetched' | 'none';
 
 export interface CaptionSource {
   translation?: string;
-  /** What this caption shows for the default translation, when it was edited or split. */
+  /**
+   * A hand-made line for the default translation, from before the text box
+   * went. Shown only where it is an unchanged run of the published text
+   * (`spanOfLine`); anything else is not the translator's text.
+   */
   displayTranslation?: string;
   /** Extra translations for the whole ayah, keyed by resource id. */
   translations?: Record<string, string>;
-  /** Hand corrections to those, which win over the fetched text. */
+  /** Hand-made lines for those, kept on the same terms as `displayTranslation`. */
   displayTranslations?: Record<string, string>;
+  /**
+   * Where this caption's translation is cut, chosen in the studio, keyed by
+   * resource id: a run of the published text's pieces (`translationSplit.ts`).
+   */
+  translationCuts?: Record<string, Span>;
   /**
    * The ayah's words, each with its own gloss.
    *
-   * Read only when the caption is asked to follow the word mask -- see
-   * `wordByWord` below.
+   * Read for the word mask -- which of them the caption shows decides where
+   * the translation is cut -- and for the glosses when the caption is asked to
+   * follow the words (`wordByWord` below).
    */
-  words?: { translation?: string; excluded?: boolean }[];
+  words?: { arabic?: string; translation?: string; excluded?: boolean }[];
 }
 
 export interface CaptionTranslation {
@@ -255,6 +267,40 @@ export function wordByWordTranslation(
     .trim();
 }
 
+/** The published text of one edition for this caption's ayah: never anything typed. */
+export function publishedText(verse: CaptionSource, id: string): string {
+  return (id === DEFAULT_TRANSLATION_ID
+    ? verse.translations?.[DEFAULT_TRANSLATION_ID] || verse.translation
+    : verse.translations?.[id]) || '';
+}
+
+/**
+ * The part of the published text this caption has had chosen for it: a cut
+ * moved in the studio, else a hand-made line from before, when it is a run of
+ * the text. Null when it has none, and the split is the studio's own.
+ */
+export function chosenSpan(verse: CaptionSource, id: string): Span | null {
+  const published = publishedText(verse, id);
+  if (!published) return null;
+  const cut = verse.translationCuts?.[id];
+  if (cut) return clampSpan(published, cut);
+  const line = (id === DEFAULT_TRANSLATION_ID ? verse.displayTranslation : verse.displayTranslations?.[id]) || '';
+  return line.trim() ? spanOfLine(published, line) : null;
+}
+
+/**
+ * The part of the published text this caption shows, and whether it is the
+ * one chosen in the studio. Null span for the whole text. Only the editions
+ * in `SPLIT_TRANSLATION_IDS` are split by the studio itself.
+ */
+export function translationSpan(verse: CaptionSource, id: string): { published: string; span: Span | null; chosen: boolean } {
+  const published = publishedText(verse, id);
+  const chosen = chosenSpan(verse, id);
+  if (chosen) return { published, span: chosen, chosen: true };
+  const auto = published && splitsTranslation(id) ? autoSpan(published, verse.words) : null;
+  return { published, span: auto, chosen: false };
+}
+
 /**
  * The text one translation slot shows, by the one order of precedence.
  *
@@ -268,11 +314,12 @@ export function wordByWordTranslation(
  *     second or third language went on drawing the whole ayah's sentence
  *     underneath two Arabic words.
  *
- * The order, for any slot: a hand correction, then the word-by-word line when
- * the mask is being followed, then the fetched text. A correction is someone's
- * own words and outranks anything generated, including the glosses.
+ * Every line is the published text or a run of it: nothing typed is drawn. The
+ * order, for any slot: a cut chosen in the studio, then the word-by-word line
+ * when the mask is being followed, then the published text, split by the
+ * studio where the caption shows part of the ayah (`translationSplit.ts`).
  *
- * `id` picks where the fetched text comes from. `DEFAULT_TRANSLATION_ID` is the
+ * `id` picks where the text comes from. `DEFAULT_TRANSLATION_ID` is the
  * caption's own `translation` field -- the one every project started with --
  * and everything else is looked up in `translations`.
  */
@@ -282,17 +329,20 @@ export function captionText(
   wordByWord = false,
   /**
    * The ayah's number, to close the text with, on a caption that closes the
-   * ayah with it in the Arabic (`ayahMarker.ts`). Only the text as fetched
-   * carries it: a hand-edited text is drawn as typed, so deleting the number
-   * from it, as from the parts of a long ayah another caption shows, keeps it
-   * off. 0 for none.
+   * ayah with it in the Arabic (`ayahMarker.ts`). Only a line that reaches the
+   * end of the ayah's text takes it. 0 for none.
    */
   number = 0
 ): { text: string; source: CaptionTextSource } {
-  const isOwn = id === DEFAULT_TRANSLATION_ID;
-  const correction = (isOwn ? verse.displayTranslation : verse.displayTranslations?.[id]) || '';
-  if (correction.trim()) return { text: correction, source: 'correction' };
   const numbered = (text: string) => (number > 0 ? `${text.trimEnd()} (${number})` : text);
+  const published = publishedText(verse, id);
+  const part = (span: Span) => {
+    const text = sliceText(published, span);
+    return spanEndsText(published, span) ? numbered(text) : text;
+  };
+
+  const chosen = chosenSpan(verse, id);
+  if (chosen) return { text: part(chosen), source: 'correction' };
 
   // One dataset, not one per edition: quran.com publishes a single word-by-word
   // English, so every slot that follows the mask resolves to the same line.
@@ -302,10 +352,9 @@ export function captionText(
     if (glosses) return { text: numbered(glosses), source: 'words' };
   }
 
-  const fetched = isOwn
-    ? verse.translation || verse.translations?.[DEFAULT_TRANSLATION_ID]
-    : verse.translations?.[id];
-  return fetched ? { text: numbered(fetched), source: 'fetched' } : { text: '', source: 'none' };
+  if (!published) return { text: '', source: 'none' };
+  const { span } = translationSpan(verse, id);
+  return { text: span ? part(span) : numbered(published), source: 'fetched' };
 }
 
 /** The text alone, for the callers that do not care where it came from. */
@@ -370,15 +419,22 @@ export function drawnTranslationIds(
   return ids.filter(id => drawn.has(id));
 }
 
-/** Which of the wanted translations a set of captions is still missing. */
+/**
+ * Which of the wanted translations a set of captions is still missing.
+ *
+ * The default is in every caption's own `translation` -- except on a caption
+ * hand-edited before the text box went, where that field was overwritten with
+ * the edited line. The published text is asked for again there, so the line
+ * can be checked against it and its cut moved past where the edit ended.
+ */
 export function missingTranslationIds(
-  verses: { verseKey: string; translations?: Record<string, string> }[],
+  verses: { verseKey: string; translations?: Record<string, string>; displayTranslation?: string }[],
   ids: string[]
 ): string[] {
-  return ids.filter(
-    id =>
-      id !== DEFAULT_TRANSLATION_ID &&
-      verses.some(verse => !verse.translations?.[id])
+  return ids.filter(id =>
+    verses.some(verse =>
+      !verse.translations?.[id] && (id !== DEFAULT_TRANSLATION_ID || !!verse.displayTranslation?.trim())
+    )
   );
 }
 
