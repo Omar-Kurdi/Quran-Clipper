@@ -77,7 +77,7 @@ import { asCaptionTransition, asWordEffect, asMotionSpeed, asHighlightColour, MO
 import { clipWindow, timelineView, playFrom, pastClipEnd } from '@/lib/clipWindow';
 import { nextToCheck, captionChecks } from '@/lib/captionChecks';
 import { decodeAudioFile, buildKeptFile, buildTrimmedFile, type TrimResult } from '@/lib/audioTrim';
-import { keptStretches, normalizeWindow, stretchOf, windowOf, withCutsOut, type RecordingWindow } from '@/lib/recordingWindow';
+import { foldedCuts, keptStretches, normalizeWindow, stretchOf, windowOf, withCutsOut, type RecordingWindow } from '@/lib/recordingWindow';
 import { cutLong, cutLongStretch, isLongFile, keepLongStretches } from '@/hooks/useLongAudio';
 import { isLongAudio } from '@/lib/longAudio';
 import { STYLE_PRESETS, applyStylePreset, matchingPreset } from '@/lib/stylePresets';
@@ -2734,21 +2734,69 @@ export default function VideoCreatorPage() {
     void makeReciterClip(start, end);
   };
   /**
+   * An edited upload's cuts made the recording's own before a clip is cut
+   * from it: the file is cut as the edit plays and its window moved with it,
+   * so the clip, and where every clip sits on the recording, are on the clock
+   * the captions are. What else the edit does -- a clean-up, an ending -- is
+   * left as its edit, and each clip has it too. The clip is made once the new
+   * file is in (the effect below), and the recording saved as the project it
+   * was opened as -- a cut file is otherwise taken for a project of its own.
+   * Null, saying why, for an edit sped up: a clip is cut at the recording's
+   * own speed.
+   */
+  const foldEditIntoUpload = async (): Promise<{ file: File; recordingId?: string } | null> => {
+    const file = customAudioFile;
+    const opened = clipProject.current?.clip === clipIdentity(currentProjectPayload()) ? clipProject.current.id : undefined;
+    const folded = file ? foldedCuts(audioEditRef.current, trimWindow, customAudioDuration) : null;
+    if (!file || !folded) {
+      setMatchStatus({ text: t.clips.editFirst, tone: 'error' });
+      return null;
+    }
+    setMatchStatus({ text: t.clips.cutting, tone: 'info' });
+    try {
+      const cut = buildKeptFile(await decodeAudioFile(file), folded.kept, file.name).file;
+      const duration = folded.kept.reduce((sum, each) => sum + each.end - each.start, 0);
+      const played = isEdited(folded.rest) ? await renderUploadEdit(cut, folded.rest, duration) : null;
+      audioEditRef.current = isEdited(folded.rest) ? folded.rest : NO_EDIT;
+      setAudioEdit(audioEditRef.current);
+      // The captions and a hand-cut lane are on the edit's clock already, which is the new file's.
+      adoptCutOfUpload({ file: cut, url: URL.createObjectURL(cut), duration }, {
+        verses: prev => prev, lane: segments => segments, window: folded.window, videoShift: 0,
+      });
+      if (played) {
+        setAudioUrl(played);
+        if (audioElementRef.current) {
+          audioElementRef.current.src = played;
+          audioElementRef.current.load();
+        }
+      }
+      return { file: cut, recordingId: opened };
+    } catch (err) {
+      setMatchStatus({ text: t.clips.cutFailed((err as Error).message), tone: 'error' });
+      return null;
+    }
+  };
+  /** Whether a clip is cut from the upload as it is: nothing of it cut by the edit, nor sped up. */
+  const clipsAsItPlays = () => !audioEditRef.current.cuts.length && audioEditRef.current.tempo === 1;
+  /** The clips asked for of an edited upload, made once its cuts are the recording's own. */
+  const clipAfterFold = useRef<{ file: File; recordingId?: string; stretches: { start: number; end: number }[]; one: boolean } | null>(null);
+  /**
    * Several clips made at once -- suggested clips ticked -- each a project of
    * its own with its stretch of the map, cut together; the recording stays
    * open, its tabs showing them.
    */
-  const makeClips = async (stretches: { start: number; end: number }[]) => {
+  const makeClips = async (stretches: { start: number; end: number }[], recordingId?: string) => {
     const file = customAudioFile;
     if (!file || !stretches.length) return;
-    // Cut from the recording as it is: an edit's stretches are on another clock.
-    if (isEdited(audioEditRef.current)) {
-      setMatchStatus({ text: t.clips.editFirst, tone: 'error' });
+    // Cut from the recording as it plays: an edit's cuts are made the recording's own first.
+    if (!clipsAsItPlays()) {
+      const folded = await foldEditIntoUpload();
+      if (folded) clipAfterFold.current = { ...folded, stretches, one: false };
       return;
     }
     setMatchStatus({ text: t.clips.cutting, tone: 'info' });
     try {
-      const { tags } = await saveRecordingForClip(file);
+      const { tags } = await saveRecordingForClip(file, recordingId);
       const cuts = await cutClipsAudio(file, stretches);
       await Promise.all(stretches.map((stretch, i) => saveClipProject(cuts[i], stretch, clipFromMap(verses, stretch), { audioTags: tags })));
       setMatchStatus({ text: t.clips.madeMany(stretches.length), tone: 'info' });
@@ -2773,17 +2821,18 @@ export default function VideoCreatorPage() {
    * `trimWindow` and `source` saying where it came from. The recording is
    * saved first, so Projects lists the clip under it.
    */
-  const makeClipProject = async (start: number, end: number) => {
+  const makeClipProject = async (start: number, end: number, recordingId?: string) => {
     const file = customAudioFile;
     if (!file || !(end - start >= MIN_CLIP_SEC)) return;
-    if (isEdited(audioEditRef.current)) {
-      setMatchStatus({ text: t.clips.editFirst, tone: 'error' });
+    if (!clipsAsItPlays()) {
+      const folded = await foldEditIntoUpload();
+      if (folded) clipAfterFold.current = { ...folded, stretches: [{ start, end }], one: true };
       return;
     }
     setNewClipHint(false);
     setMatchStatus({ text: t.clips.cutting, tone: 'info' });
     try {
-      const { tags, unmatched } = await saveRecordingForClip(file);
+      const { tags, unmatched } = await saveRecordingForClip(file, recordingId);
       const cut = await cutClipAudio(file, start, end);
       const captions = trimTimeline(isSampleProject ? [] : verses, start, end);
       const clip = await saveClipProject(cut, { start, end }, captions, { audioTags: tags, ...unmatched });
@@ -2853,6 +2902,14 @@ export default function VideoCreatorPage() {
     setFamilyVersion(n => n + 1);
     return clip;
   };
+  // Those clips made, on the render the folded file is in.
+  useEffect(() => {
+    const pending = clipAfterFold.current;
+    if (!pending || customAudioFile !== pending.file || audioEdit.cuts.length) return;
+    clipAfterFold.current = null;
+    if (pending.one) void makeClipProject(pending.stretches[0].start, pending.stretches[0].end, pending.recordingId);
+    else void makeClips(pending.stretches, pending.recordingId);
+  });
   // A clip opened with nothing heard in it yet is matched as any upload is, once its own audio is the one
   // loaded and measured: until then the length on hand is still the recording's. A fresh upload is
   // matched by itself the same way, as soon as it is measured.

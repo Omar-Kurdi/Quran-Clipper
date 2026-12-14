@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fromOriginal, keptStretches, normalizeWindow, stretchOf, toOriginal, windowOf, withCutOut, withCutsOut } from './recordingWindow';
+import { NO_EDIT } from './audioEdit';
+import { foldedCuts, fromOriginal, keptStretches, normalizeWindow, stretchOf, toOriginal, windowOf, withCutOut, withCutsOut } from './recordingWindow';
 
 // A 36-min recording trimmed to start at 28.6 s, then 1:3 (40-45 s of the audio) deleted with its audio.
 const trimmed = { start: 28.6, end: 2171.2 };
@@ -58,5 +59,36 @@ describe('several stretches cut out at once', () => {
   it('cuts the same as one at a time, later first', () => {
     const spans = [{ start: 5, end: 8 }, { start: 30, end: 40 }];
     expect(withCutsOut(null, spans, 90)).toEqual(withCutOut(withCutOut(null, spans[1], 90), spans[0], 90));
+  });
+});
+
+describe('foldedCuts', () => {
+  // An upload edited down to its recitation -- its opening and its end cut out -- before a clip is made of it.
+  const edit = { ...NO_EDIT, cuts: [{ start: 0, end: 291.65 }, { start: 424.9, end: 503.455 }] };
+
+  it('keeps what the edit plays, and places it in the original', () => {
+    const folded = foldedCuts(edit, null, 503.455);
+    expect(folded?.kept).toEqual([{ start: 291.65, end: 424.9 }]);
+    // A clip of the folded file sits where it was heard: its start is 291.65s into the original.
+    expect(toOriginal(0, folded!.window)).toBeCloseTo(291.65, 3);
+    expect(fromOriginal(291.65, folded!.window)).toBeCloseTo(0, 3);
+    expect(windowOf(folded!.window, { start: 68.9, end: 133.25 })).toEqual({ start: 360.55, end: 424.9 });
+  });
+
+  it('compounds a window the file already had', () => {
+    const folded = foldedCuts({ ...NO_EDIT, cuts: [{ start: 10, end: 20 }] }, { start: 100, end: 200 }, 100);
+    expect(folded?.kept).toEqual([{ start: 0, end: 10 }, { start: 20, end: 100 }]);
+    expect(folded?.window).toEqual({ start: 100, end: 200, cuts: [{ start: 110, end: 120 }] });
+  });
+
+  it('leaves the clean-ups and the ending as the edit of what is left', () => {
+    const folded = foldedCuts({ ...edit, loop: true, loudness: true }, null, 503.455);
+    expect(folded?.kept).toEqual([{ start: 291.65, end: 424.9 }]);
+    expect(folded?.rest).toEqual({ ...NO_EDIT, loop: true, loudness: true });
+  });
+
+  it('folds nothing sped up, or with nothing cut', () => {
+    expect(foldedCuts({ ...edit, tempo: 1.1 }, null, 503.455)).toBeNull();
+    expect(foldedCuts({ ...NO_EDIT, loop: true }, null, 503.455)).toBeNull();
   });
 });
