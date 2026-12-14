@@ -564,6 +564,7 @@ export const en = {
     ruku: (number: number, of: number) => `Ruku ${number} of ${of}`,
     part: (part: number, parts: number) => `part ${part} of ${parts}`,
     reopened: 'This recording is in Projects already, so it opened with its captions and its clips.',
+    matchAgain: 'Match again',
     madeMany: (n: number) => (n === 1 ? 'Made 1 clip: it is in its own tab.' : `Made ${n} clips: each is in its own tab.`),
     startEnd: 'Start',
     endEnd: 'End',
@@ -700,6 +701,12 @@ export const en = {
       count === 1
         ? 'The other translation is hidden while this is ticked: the word-by-word glosses are a single English dataset, so it would draw the identical line. Untick to edit it on its own.'
         : `${count} other translations are hidden while this is ticked: the word-by-word glosses are a single English dataset, so they would all draw the identical line. Untick to edit them on their own.`,
+    translationCutStart: 'Starts',
+    translationCutEnd: 'Ends',
+    translationCutEarlier: 'One word earlier',
+    translationCutLater: 'One word later',
+    translationCutAuto: 'Automatic split',
+    translationLocked: 'The published translation, as it is. Only where it is cut for this caption can change.',
     wordByWord: 'Word-by-word',
     wordByWordFrom: (language: string, provider: string) => `${language} · ${provider}`,
     tafsir: 'Tafsir',

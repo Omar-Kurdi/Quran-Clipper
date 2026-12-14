@@ -10,11 +10,14 @@
 import { quranApiJson } from './quranApi';
 import { cleanHtml } from './quranCorpus';
 import { localSurah, localEditions } from './localTranslations';
+import { autoSpan, sliceText } from './translationSplit';
 
-interface ApiVerse {
+export interface ApiVerse {
   verse_key?: string;
   verse_number?: number;
   translations?: { resource_id?: number; text?: string }[];
+  /** Asked for only where an edition's passages are shared out by it (`GROUPED_EDITION_IDS`). */
+  text_uthmani?: string;
 }
 
 /** `{ "2:255": { "20": "…", "85": "…" } }` -- by verse key, then by edition id. */
@@ -41,19 +44,70 @@ function fillLocal(into: TranslationTexts, surah: number, start: number, end: nu
   return into;
 }
 
-/** An upstream answer, reduced to the texts of ayahs `start`..`end` by verse key and id. */
-function textsFromResponse(list: ApiVerse[], start: number, end: number): TranslationTexts {
-  const verses: TranslationTexts = {};
-  for (const verse of list) {
-    const number = verse.verse_number ?? 0;
-    if (!verse.verse_key || number < start || number > end) continue;
+/**
+ * Editions that explain some ayahs together in one passage: Tafsir
+ * al-Muyassar, served as a translation. It has Al-Furqan 68-71 as one text,
+ * given under 68 and again under 69 and not at all under 70 or 71. An ayah
+ * with no text of its own is in the passage of the nearest one before it, as
+ * `groupedTafsir` reads the tafsir itself, and an ayah giving the same text
+ * again is in it too -- for these editions only: a translation missing an
+ * ayah has not explained it with the one before.
+ *
+ * Each ayah of a passage is then given its own share of the text, not the
+ * whole of it (`passageShares`), so a caption of 70 shows what is said of 70.
+ */
+export const GROUPED_EDITION_IDS: ReadonlySet<string> = new Set(['1014']);
+
+/**
+ * The share of a passage's text each of its ayahs takes: cut where the
+ * passage's sentences break, nearest where each ayah's Arabic ends in the
+ * whole -- the same choice of cut the studio makes between one ayah's
+ * captions (`autoSpan`), with each ayah standing for one word. The whole text
+ * for each when there is nothing to go by.
+ */
+export function passageShares(text: string, arabic: string[]): string[] {
+  if (arabic.length < 2 || arabic.some(each => !each)) return arabic.map(() => text);
+  return arabic.map((_, index) => {
+    const span = autoSpan(text, arabic.map((each, at) => ({ arabic: each, excluded: at !== index })));
+    return span ? sliceText(text, span) : text;
+  });
+}
+
+/**
+ * An upstream answer, reduced to the texts of ayahs `start`..`end` by verse
+ * key and id. The whole chapter is read in order, so a passage begun before
+ * `start`, or running past `end`, is shared out as a whole.
+ */
+export function textsFromResponse(list: ApiVerse[], start: number, end: number, ids: string[] = []): TranslationTexts {
+  const grouped = ids.filter(id => GROUPED_EDITION_IDS.has(id));
+  const ordered = [...list].sort((a, b) => (a.verse_number ?? 0) - (b.verse_number ?? 0));
+  const all = ordered.map(verse => {
     const texts: Record<string, string> = {};
     for (const translation of verse.translations || []) {
       const text = typeof translation?.resource_id === 'number' ? cleanHtml(translation.text || '') : '';
       if (text) texts[String(translation.resource_id)] = text;
     }
-    if (Object.keys(texts).length) verses[verse.verse_key] = texts;
+    return texts;
+  });
+  for (const id of grouped) {
+    // Runs of ayahs in one passage: each starts where a text differs from the one before.
+    let from = 0;
+    for (let at = 1; at <= ordered.length; at++) {
+      if (at < ordered.length && (!all[at][id] || all[at][id] === all[from][id])) continue;
+      const text = all[from][id];
+      if (text && at - from > 1) {
+        const shares = passageShares(text, ordered.slice(from, at).map(verse => verse.text_uthmani || ''));
+        shares.forEach((share, offset) => { all[from + offset][id] = share; });
+      }
+      from = at;
+    }
   }
+  const verses: TranslationTexts = {};
+  ordered.forEach((verse, index) => {
+    const number = verse.verse_number ?? 0;
+    if (!verse.verse_key || number < start || number > end) return;
+    if (Object.keys(all[index]).length) verses[verse.verse_key] = all[index];
+  });
   return verses;
 }
 
@@ -78,7 +132,7 @@ export async function fetchTranslationTexts(
   // not an answer.
   const requested = new Set(ids);
   const { data } = await quranApiJson<{ verses?: ApiVerse[] }>(
-    `/verses/by_chapter/${surah}?translations=${ids.join(',')}&fields=verse_key&per_page=300`,
+    `/verses/by_chapter/${surah}?translations=${ids.join(',')}&fields=${ids.some(id => GROUPED_EDITION_IDS.has(id)) ? 'verse_key,text_uthmani' : 'verse_key'}&per_page=300`,
     { next: { revalidate: 86400 } },
     body =>
       (body.verses || []).some(verse =>
@@ -93,7 +147,7 @@ export async function fetchTranslationTexts(
     return Object.keys(local).length ? local : null;
   }
   const list = Array.isArray(data.verses) ? data.verses : [];
-  return fillLocal(textsFromResponse(list, start, end), surah, start, end, ids);
+  return fillLocal(textsFromResponse(list, start, end, ids), surah, start, end, ids);
 }
 
 /**

@@ -3,8 +3,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { VerseData } from '@/lib/quranData';
 import {
-  setBoundary, nudgeBoundary, markBoundaryAt, reorder, setText,
-  setTranslationText, setTafsirText, setRepeat, setVerseNumber,
+  setBoundary, nudgeBoundary, markBoundaryAt, reorder,
+  moveTranslationCut, resetTranslationCut, setTafsirText, setRepeat, setVerseNumber,
   toggleWord, addVerseAfter, removeVerse, duplicateVerse, splitSegment, mergeWithNext,
 } from '@/lib/verseEdits';
 import { markChecked } from '@/lib/captionChecks';
@@ -36,11 +36,10 @@ export function useTimelineEditing(initial: VerseData[]) {
   }, []);
 
   const edit = useMemo(() => ({
-    text: (field: 'translation', value: string) =>
-      apply(setText(verses, selectedIndex, field, value)),
+    translationCut: (id: string, edge: 'start' | 'end', by: number) =>
+      apply(moveTranslationCut(verses, selectedIndex, id, edge, by)),
 
-    translationText: (id: string, value: string) =>
-      apply(setTranslationText(verses, selectedIndex, id, value)),
+    resetTranslationCut: (id: string) => apply(resetTranslationCut(verses, selectedIndex, id)),
 
     verseNumber: (value: number) => apply(setVerseNumber(verses, selectedIndex, value)),
     repeat: (value: boolean) => apply(setRepeat(verses, selectedIndex, value)),

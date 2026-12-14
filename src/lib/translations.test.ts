@@ -105,6 +105,45 @@ describe('what a caption shows', () => {
   });
 });
 
+describe('splitting the published text', () => {
+  const translation = 'Say, "He is Allah, the One."';
+  const words = [
+    { arabic: 'قُلْ', translation: 'Say' },
+    { arabic: 'هُوَ', translation: 'He' },
+    { arabic: 'ٱللَّهُ', translation: '(is) Allah' },
+    { arabic: 'أَحَدٌ', translation: 'the One' }
+  ];
+  const part = (excluded: number[]) => ({ translation, words: words.map((w, i) => ({ ...w, excluded: excluded.includes(i) })) });
+
+  it('gives a caption showing part of the ayah the part of an English translation that goes with it', () => {
+    expect(captionText(part([1, 2, 3]), '20').text).toBe('Say,');
+    expect(captionText(part([0]), '20').text).toBe('"He is Allah, the One."');
+  });
+
+  it('draws the whole text on a caption showing the whole ayah', () => {
+    expect(captionText(part([]), '20').text).toBe(translation);
+  });
+
+  it('leaves a translation in another language whole', () => {
+    const verse = { ...part([1, 2, 3]), translations: { '158': 'کہو وہ اللہ ایک ہے' } };
+    expect(captionText(verse, '158').text).toBe('کہو وہ اللہ ایک ہے');
+  });
+
+  it('draws a cut chosen in the studio over its own split', () => {
+    const verse = { ...part([1, 2, 3]), translationCuts: { '20': [0, 3] as [number, number] } };
+    expect(captionText(verse, '20').text).toBe('Say, "He is');
+  });
+
+  it('cuts the published text, not a hand-edited copy of it', () => {
+    // A caption hand-edited before the text box went had its `translation`
+    // overwritten with the edited line; once the published text is fetched
+    // again it is the one cut.
+    const verse = { translation: 'Say,', displayTranslation: 'Say,', translations: { '20': translation }, words };
+    expect(captionText(verse, '20').text).toBe('Say,');
+    expect(captionText({ ...verse, translationCuts: { '20': [0, 2] as [number, number] } }, '20').text).toBe('Say, "He');
+  });
+});
+
 describe('fetching what is missing', () => {
   const verses: { verseKey: string; translations?: Record<string, string> }[] = [
     { verseKey: '1:1', translations: { '158': 'اللہ' } },
@@ -117,6 +156,11 @@ describe('fetching what is missing', () => {
 
   it('asks for one that any caption is missing', () => {
     expect(missingTranslationIds(verses, ['20', '158'])).toEqual(['158']);
+  });
+
+  it('asks for the default again where a hand edit overwrote it', () => {
+    const edited = [{ verseKey: '1:1', displayTranslation: 'In the name' }];
+    expect(missingTranslationIds(edited, ['20'])).toEqual(['20']);
   });
 
   it('asks for nothing when every caption has every translation', () => {
@@ -161,9 +205,18 @@ describe('translating only the words on screen', () => {
     expect(captionTranslations(verse, [DEFAULT_TRANSLATION_ID], true)[0].text).toBe('the whole ayah');
   });
 
-  it('lets a hand correction outrank the generated line', () => {
+  it('lets a part of the published text chosen by hand outrank the generated line', () => {
+    const verse = { translation: 'the whole ayah', displayTranslation: 'the whole', words };
+    expect(captionTranslations(verse, [DEFAULT_TRANSLATION_ID], true)[0].text).toBe('the whole');
+  });
+
+  it('never draws a hand-typed line that is not the published text', () => {
+    // The translation cannot be changed, only where it is cut: a line typed
+    // before the text box went, in other words than the translator's, is not
+    // shown.
     const verse = { translation: 'the whole ayah', displayTranslation: 'mine', words };
-    expect(captionTranslations(verse, [DEFAULT_TRANSLATION_ID], true)[0].text).toBe('mine');
+    expect(captionTranslations(verse, [DEFAULT_TRANSLATION_ID], true)[0].text).toBe('Say He (is) Allah the One');
+    expect(captionTranslations(verse, [DEFAULT_TRANSLATION_ID])[0].text).toBe('the whole ayah');
   });
 
   it('masks every translation, not only the first', () => {
@@ -184,17 +237,17 @@ describe('translating only the words on screen', () => {
     expect(masked).toHaveLength(1);
   });
 
-  it('keeps a hand correction on a second translation visible beside the glosses', () => {
-    // A correction is someone's own words for that edition; it is not a repeat
-    // of the gloss line and must survive the collapse.
+  it('keeps a chosen part of a second translation visible beside the glosses', () => {
+    // A part chosen by hand is that edition's own words; it is not a repeat of
+    // the gloss line and must survive the collapse.
     const verse = {
       translation: 'en',
       words,
-      translations: { '158': 'اردو' },
-      displayTranslations: { '158': 'میرا' }
+      translations: { '158': 'اردو متن' },
+      displayTranslations: { '158': 'متن' }
     };
     const masked = captionTranslations(verse, [DEFAULT_TRANSLATION_ID, '158'], true);
-    expect(masked.map(block => block.text)).toEqual(['Say He (is) Allah the One', 'میرا']);
+    expect(masked.map(block => block.text)).toEqual(['Say He (is) Allah the One', 'متن']);
   });
 
   it('leaves every translation alone when the mask is off', () => {
@@ -223,12 +276,12 @@ describe('which translations a clip actually draws', () => {
     expect(drawnTranslationIds([verse], [DEFAULT_TRANSLATION_ID, '158'], true)).toEqual([]);
   });
 
-  it('keeps a hand-corrected slot, which is on screen and is that edition', () => {
+  it('keeps a slot cut by hand, which is on screen and is that edition', () => {
     const verse = {
       translation: 'en',
       words,
-      translations: { '158': 'اردو' },
-      displayTranslations: { '158': 'میرا' }
+      translations: { '158': 'اردو متن' },
+      displayTranslations: { '158': 'متن' }
     };
     expect(drawnTranslationIds([verse], [DEFAULT_TRANSLATION_ID, '158'], true)).toEqual(['158']);
   });
@@ -249,8 +302,10 @@ describe("the ayah's number closing a translation", () => {
     expect(captionText(verse, DEFAULT_TRANSLATION_ID, false, 0).text).toBe('Allah - there is no deity except Him.');
   });
 
-  it('is part of the text: edited out, it stays out', () => {
-    const edited = { ...verse, displayTranslation: 'there is no deity except Him.' };
-    expect(captionText(edited, DEFAULT_TRANSLATION_ID, false, 255).text).toBe('there is no deity except Him.');
+  it('closes only the part that reaches the end of the ayah', () => {
+    const end = { ...verse, displayTranslation: 'there is no deity except Him.' };
+    expect(captionText(end, DEFAULT_TRANSLATION_ID, false, 255).text).toBe('there is no deity except Him. (255)');
+    const start = { ...verse, displayTranslation: 'Allah -' };
+    expect(captionText(start, DEFAULT_TRANSLATION_ID, false, 255).text).toBe('Allah -');
   });
 });

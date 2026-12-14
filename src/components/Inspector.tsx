@@ -11,10 +11,11 @@ import { VerseData } from '@/lib/quranData';
 import { isOpening } from '@/lib/openings';
 import { ensureWords, formatTime, MIN_SEGMENT } from '@/lib/verseEdits';
 import {
-  selectedOptions, knownTranslationName, captionText, DEFAULT_TRANSLATION_ID,
+  selectedOptions, knownTranslationName, captionText,
   WORD_BY_WORD_LANGUAGE, WORD_BY_WORD_PROVIDER,
-  type TranslationOption, type CaptionTextSource
+  type TranslationOption, type CaptionTextSource, translationSpan
 } from '@/lib/translations';
+import { piecesOf, splitsTranslation, type Span } from '@/lib/translationSplit';
 import { useTranslationCatalogue } from '@/hooks/useTranslationCatalogue';
 import { Button } from './Button';
 import { Status } from './Status';
@@ -26,7 +27,6 @@ interface InspectorProps {
   verses: VerseData[];
   index: number;
   isActive: boolean;
-  onText: (field: 'translation', value: string) => void;
   onVerseNumber: (value: number) => void;
   /** Mark the caption as a repeat -- the reciter going back over its ayah -- or not. */
   onRepeat?: (repeat: boolean) => void;
@@ -69,15 +69,12 @@ interface InspectorProps {
   showTranslation?: boolean;
   onShowTranslation?: (on: boolean) => void;
   /**
-   * Edits one of the *additional* translations for this caption.
-   *
-   * The first translation is `verse.translation`, overridden by
-   * `displayTranslation` and edited through `onText`. The rest live in
-   * `verse.translations`, keyed by id, and had no way to be corrected at all --
-   * choosing a second language gave you a line on the card and no box to fix it
-   * in.
+   * Moves where this caption's translation starts or ends by a piece of the
+   * published text (`moveTranslationCut`). The text itself is never edited.
    */
-  onTranslationText: (id: string, value: string) => void;
+  onTranslationCut: (id: string, edge: 'start' | 'end', by: number) => void;
+  /** Gives the caption's translation back to the studio's own split. */
+  onResetTranslationCut: (id: string) => void;
   /**
    * Whether the card's English follows the word mask instead of the ayah.
    *
@@ -104,9 +101,9 @@ interface InspectorProps {
  */
 export const Inspector: React.FC<InspectorProps> = ({
   verses, index, isActive,
-  onText, onVerseNumber, onRepeat, onToggleWord, onNudge, onReorder, onDuplicate, onDelete, onCutAudio, cutAudioBusy = false, cutAudioNote, onAdd,
+  onVerseNumber, onRepeat, onToggleWord, onNudge, onReorder, onDuplicate, onDelete, onCutAudio, cutAudioBusy = false, cutAudioNote, onAdd,
   onSplit, onMerge, onChecked, currentTime, timeOrigin = 0, onSelect,
-  translationIds, onTranslationIds, showTranslation, onShowTranslation, onTranslationText,
+  translationIds, onTranslationIds, showTranslation, onShowTranslation, onTranslationCut, onResetTranslationCut,
   translationFollowsWords, onTranslationFollowsWords, ayahNumberAtEnd = false,
   tafsir, onTafsirText
 }) => {
@@ -150,7 +147,12 @@ export const Inspector: React.FC<InspectorProps> = ({
    * edition. The card collapses them the same way, so the note under the boxes
    * is describing what is actually on screen.
    */
-  const boxes: { option: TranslationOption; text: string; source: CaptionTextSource }[] = [];
+  const boxes: {
+    option: TranslationOption; text: string; source: CaptionTextSource;
+    /** Where it is cut, for an edition the studio splits on a caption showing part of its ayah. */
+    cut: { span: Span; count: number; chosen: boolean } | null;
+  }[] = [];
+  const showsPart = !!verse && ensureWords(verse).some(word => word.excluded);
   let collapsed = 0;
   const alreadyShown = new Set<string>();
   for (const option of chosen) {
@@ -160,7 +162,12 @@ export const Inspector: React.FC<InspectorProps> = ({
     const key = text.trim();
     if (key && alreadyShown.has(key)) { collapsed += 1; continue; }
     if (key) alreadyShown.add(key);
-    boxes.push({ option, text, source });
+    const split = verse && source !== 'words' && splitsTranslation(option.id) ? translationSpan(verse, option.id) : null;
+    const count = split?.published ? piecesOf(split.published) : 0;
+    const cut = split && count > 1 && (showsPart || split.chosen)
+      ? { span: split.span ?? ([0, count] as Span), count, chosen: split.chosen }
+      : null;
+    boxes.push({ option, text, source, cut });
   }
 
   const shownWords = verse ? ensureWords(verse) : [];
@@ -276,12 +283,12 @@ export const Inspector: React.FC<InspectorProps> = ({
 
       {/* A box for every translation on the card, resolved through the same
           function the canvas draws with -- so the box and the video cannot
-          disagree, in any language rather than only the first. Editing the
-          caption's own slot writes `translation`; the rest write into
-          `displayTranslations`, which outranks the fetched text. */}
+          disagree, in any language rather than only the first. The text is
+          the published translation and is not editable: on a caption showing
+          part of an ayah, where it is cut is the one thing that can move. */}
       {boxes.map(box => (
         <div key={box.option.id} className="flex flex-col gap-1.5">
-          <label htmlFor={`insp-translation-${box.option.id}`} className="text-xs font-semibold text-slate-300">
+          <span id={`insp-translation-${box.option.id}`} className="text-xs font-semibold text-slate-300">
             {/* The label follows what the box is drawing, not what was
                 chosen. With the mask on, that is quran.com's own word-by-word
                 edition -- a separate work from every translation in the
@@ -293,22 +300,23 @@ export const Inspector: React.FC<InspectorProps> = ({
                 ? t.inspector.wordByWordFrom(WORD_BY_WORD_LANGUAGE, WORD_BY_WORD_PROVIDER)
                 : nameOf(box.option)}
             </span>
-          </label>
-          <textarea
-            id={`insp-translation-${box.option.id}`}
-            value={box.text}
-            onChange={e =>
-              box.option.id === DEFAULT_TRANSLATION_ID
-                ? onText('translation', e.target.value)
-                : onTranslationText(box.option.id, e.target.value)
-            }
-            // An Arabic-script translation is written right to left; the card
-            // already draws it that way, and typing into a box that does not
-            // is its own small misery.
+          </span>
+          <p
+            aria-labelledby={`insp-translation-${box.option.id}`}
+            title={t.inspector.translationLocked}
+            // An Arabic-script translation is written right to left, as the card draws it.
             dir={box.option.rtl ? 'rtl' : 'ltr'}
-            rows={6}
-            className="w-full resize-y bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 leading-relaxed"
-          />
+            className="w-full bg-slate-950/60 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 leading-relaxed select-text"
+          >
+            {box.text}
+          </p>
+          {box.cut && (
+            <TranslationCutControls
+              cut={box.cut}
+              onMove={(edge, by) => onTranslationCut(box.option.id, edge, by)}
+              onReset={() => onResetTranslationCut(box.option.id)}
+            />
+          )}
         </div>
       ))}
 
@@ -584,6 +592,56 @@ const TimingNudge: React.FC<{ start: number; end: number; onNudge: (edge: 'start
         ))}
       </div>
       <p className="text-xs text-slate-400">{t.inspector.nudgeHint}</p>
+    </div>
+  );
+};
+
+/**
+ * Where a caption's translation starts and ends, a word earlier or later at a
+ * time, laid out like the timing beside it. "Automatic split" appears once a
+ * cut has been moved, and gives it back to the studio.
+ */
+const TranslationCutControls: React.FC<{
+  cut: { span: Span; count: number; chosen: boolean };
+  onMove: (edge: 'start' | 'end', by: number) => void;
+  onReset: () => void;
+}> = ({ cut, onMove, onReset }) => {
+  const t = useT();
+  const [from, to] = cut.span;
+  const rows = [
+    { edge: 'start' as const, label: t.inspector.translationCutStart, earlier: from > 0, later: to - from > 1 },
+    { edge: 'end' as const, label: t.inspector.translationCutEnd, earlier: to - from > 1, later: to < cut.count },
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-400">
+      {rows.map(row => (
+        <span key={row.edge} className="flex items-center gap-1.5">
+          {row.label}
+          <button
+            onClick={() => onMove(row.edge, -1)}
+            disabled={!row.earlier}
+            aria-label={`${row.label}: ${t.inspector.translationCutEarlier}`}
+            title={t.inspector.translationCutEarlier}
+            className={`${ICON_BUTTON} disabled:opacity-40`}
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => onMove(row.edge, 1)}
+            disabled={!row.later}
+            aria-label={`${row.label}: ${t.inspector.translationCutLater}`}
+            title={t.inspector.translationCutLater}
+            className={`${ICON_BUTTON} disabled:opacity-40`}
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        </span>
+      ))}
+      {cut.chosen && (
+        <button type="button" onClick={onReset} className="underline underline-offset-2 hover:text-slate-200">
+          {t.inspector.translationCutAuto}
+        </button>
+      )}
     </div>
   );
 };

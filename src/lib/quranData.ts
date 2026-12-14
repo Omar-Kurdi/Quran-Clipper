@@ -110,6 +110,12 @@ export interface VerseData {
    */
   displayTranslations?: Record<string, string>;
   /**
+   * Where this caption's translation is cut, when moved in the studio, keyed
+   * by resource id: a run of the published text's pieces, `[from, to)`. The
+   * text itself is never stored or typed -- see `translationSplit.ts`.
+   */
+  translationCuts?: Record<string, [number, number]>;
+  /**
    * A hand edit to the ayah's brief tafsir, which outranks the fetched text
    * (`useTafsir`). Only the edit is kept, never the fetched text, and every
    * caption of the ayahs that tafsir explains carries the same one
