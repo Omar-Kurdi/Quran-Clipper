@@ -1,4 +1,4 @@
-import { NO_EDIT, normalizeEdit, toEdited, toSource, type Span } from './audioEdit';
+import { NO_EDIT, normalizeEdit, toEdited, toSource, type AudioEdit, type Span } from './audioEdit';
 
 /**
  * Where an upload's audio sits in the file it was first uploaded as: the
@@ -74,6 +74,20 @@ export function keptStretches(window: RecordingWindow): Span[] {
   }
   if (window.end > at) kept.push({ start: at, end: window.end });
   return kept;
+}
+
+/**
+ * An upload's cuts made part of the file itself, so the file plays as the
+ * edit does and its window says where it sits in the original: the stretches
+ * of the file to keep, that window, and what is left of the edit -- the
+ * clean-ups and endings, which sound the same on any stretch of it. Null for
+ * an edit with no cuts, or one sped up: a cut of the file would be on
+ * another clock than its captions.
+ */
+export function foldedCuts(edit: AudioEdit, window: RecordingWindow | null | undefined, duration: number): { kept: Span[]; window: RecordingWindow; rest: AudioEdit } | null {
+  if (edit.tempo !== 1 || !edit.cuts.length || !(duration > 0)) return null;
+  const kept = keptStretches({ start: 0, end: duration, cuts: edit.cuts });
+  return kept.length ? { kept, window: withCutsOut(window, edit.cuts, duration), rest: { ...edit, cuts: [] } } : null;
 }
 
 /** A window as saved, made safe: a stretch, and only cuts inside it; null for anything else. */

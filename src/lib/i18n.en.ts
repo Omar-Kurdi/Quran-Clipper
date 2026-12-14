@@ -546,7 +546,7 @@ export const en = {
     backToClip: 'Back to the clip',
     made: (length: string) => `Clip made: ${length}, its own project now. The recording stays in Projects with its clips.`,
     cutFailed: (reason: string) => `Could not make the clip: ${reason}`,
-    editFirst: 'Reset Edit audio first: a clip is cut from the recording as it is.',
+    editFirst: 'Set the speed back to 1× in Edit audio first: a clip is cut at the recording’s own speed.',
     title: 'Clips from this recording',
     intro: 'Each clip is a project of its own, with its own cut of the recording, its captions and its look, listed under this recording in Projects. Pick its ayahs here, or drag across the timeline.',
     name: (n: number) => `Clip ${n}`,
