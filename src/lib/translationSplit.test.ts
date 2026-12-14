@@ -108,3 +108,22 @@ describe('a stored cut', () => {
     expect(clampSpan('', [0, 1])).toBeNull();
   });
 });
+
+describe('Tafsir al-Muyassar, served as a translation', () => {
+  // Al-Furqan 25:67, as the Quran Foundation serves it, and its Arabic words.
+  const MUYASSAR = 'والذين إذا أنفقوا من أموالهم لم يتجاوزوا الحد في العطاء، ولم يضيِّقوا في النفقة، وكان إنفاقهم وسطًا بين التبذير والتضييق.';
+  const WORDS = ['وَٱلَّذِينَ', 'إِذَآ', 'أَنفَقُوا۟', 'لَمْ', 'يُسْرِفُوا۟', 'وَلَمْ', 'يَقْتُرُوا۟', 'وَكَانَ', 'بَيْنَ', 'ذَٰلِكَ', 'قَوَامًا'];
+  const part = (from: number, to: number) => WORDS.map((arabic, index) => ({ arabic, excluded: index < from || index > to }));
+
+  it('is split as the English editions are', () => {
+    expect(splitsTranslation('1014')).toBe(true);
+  });
+
+  it('cuts at its own Arabic commas', () => {
+    const first = autoSpan(MUYASSAR, part(0, 6))!;
+    const second = autoSpan(MUYASSAR, part(7, 10))!;
+    expect(sliceText(MUYASSAR, first)).toBe('والذين إذا أنفقوا من أموالهم لم يتجاوزوا الحد في العطاء، ولم يضيِّقوا في النفقة،');
+    expect(sliceText(MUYASSAR, second)).toBe('وكان إنفاقهم وسطًا بين التبذير والتضييق.');
+    expect(first[1]).toBe(second[0]);
+  });
+});

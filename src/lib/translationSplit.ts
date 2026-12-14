@@ -23,7 +23,9 @@
  */
 
 /**
- * The editions the studio splits: English prose translations.
+ * The editions the studio splits: English prose translations, and Tafsir
+ * al-Muyassar served as a translation (1014), whose Arabic is cut the same
+ * way at its own commas and full stops.
  *
  * Fixed here rather than read from the catalogue, which loads only when the
  * picker opens -- the canvas draws before that, and an export must draw the
@@ -39,7 +41,8 @@ export const SPLIT_TRANSLATION_IDS: ReadonlySet<string> = new Set([
   '95', // A. Maududi
   '19', // M. Pickthall
   '22', // A. Yusuf Ali
-  '203' // Al-Hilali & Khan
+  '203', // Al-Hilali & Khan
+  '1014' // Tafsir Al-Muyassar, Arabic
 ]);
 
 export const splitsTranslation = (id: string): boolean => SPLIT_TRANSLATION_IDS.has(id);
@@ -82,9 +85,9 @@ function breakCost(text: string, at: number): number {
   const last = before.slice(-1);
   const next = text.slice(at);
   const word = next.split(' ')[0].replace(/^[^\p{L}]+/u, '').toLowerCase();
-  if (/[.;:!?]/.test(last) || (/["”’]/.test(last) && /[.;:!?]/.test(before.slice(-2, -1)))) return 0;
-  if (last === ',' || /[—–-]/.test(last) || /^[—–]/.test(next)) return 1;
-  if (/^["“(]/.test(next)) return 1.5;
+  if (/[.;:!?؛؟۔]/.test(last) || (/["”’»]/.test(last) && /[.;:!?؛؟۔]/.test(before.slice(-2, -1)))) return 0;
+  if (last === ',' || last === '،' || /[—–-]/.test(last) || /^[—–]/.test(next)) return 1;
+  if (/^["“(«]/.test(next)) return 1.5;
   if (CLAUSE_WORDS.has(word)) return 2;
   return 4;
 }

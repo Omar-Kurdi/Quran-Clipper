@@ -21,7 +21,7 @@ import path from 'node:path';
 import { CONTENT_SYNC_MAX_AGE_MS } from './contentSyncAge';
 import { cleanHtml, verseWords, type CorpusVerse } from './quranCorpus';
 import { localAyah, localEditions, localSurah } from './localTranslations';
-import type { TranslationTexts } from './translationTexts';
+import { GROUPED_EDITION_IDS, textsFromResponse, type TranslationTexts } from './translationTexts';
 
 const CORE = 'quran_core:1';
 const MUSHAF = 'mushafs:1';
@@ -143,6 +143,25 @@ export function storedChapter(surah: number, wanted: string[]): CorpusVerse[] | 
 }
 
 /**
+ * One held edition's surah with each passage of an edition that explains
+ * ayahs together (`GROUPED_EDITION_IDS`) shared out among its ayahs, read
+ * against the stored Arabic; as it is for any other edition.
+ */
+function sharedOut(id: string, surah: number, texts: Record<string, string>): Record<string, string> {
+  if (!GROUPED_EDITION_IDS.has(id)) return texts;
+  const verses = readJson<StoredVerse[]>('core', `${pad(surah)}.json`) ?? [];
+  const list = verses.map(verse => ({
+    verse_key: verse.verse_key,
+    verse_number: verse.verse_number,
+    text_uthmani: verse.text_uthmani,
+    translations: texts[verse.verse_key] ? [{ resource_id: Number(id), text: texts[verse.verse_key] }] : [],
+  }));
+  if (!list.length) return texts;
+  const shared = textsFromResponse(list, 1, Infinity, [id]);
+  return Object.fromEntries(Object.entries(shared).map(([key, byId]) => [key, byId[id]]).filter(([, text]) => text));
+}
+
+/**
  * The text of `ids` for ayahs `start`..`end`, as `fetchTranslationTexts` gives
  * it, or null when an edition QF still serves is not held yet (its sync is
  * started). An edition nobody serves simply does not come back.
@@ -158,7 +177,8 @@ export function storedTranslationTexts(surah: number, start: number, end: number
   }
   const into: TranslationTexts = {};
   for (const id of served) {
-    for (const [key, text] of Object.entries(editionSurah(id, surah) ?? {})) {
+    // A passage explained under several ayahs is shared out among them as the upstream's answer is (`textsFromResponse`).
+    for (const [key, text] of Object.entries(sharedOut(id, surah, editionSurah(id, surah) ?? {}))) {
       const ayah = Number(key.split(':')[1]);
       if (ayah >= start && ayah <= end && text) into[key] = { ...into[key], [id]: text };
     }
