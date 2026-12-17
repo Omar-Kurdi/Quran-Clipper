@@ -54,6 +54,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { apiPath, chapterStale, mutationPlan, normalSegments, recordsBySurah, syncDue, withSources } from './qf-sync-plan.mjs';
+import { replaceSurah } from './qf-replace.mjs';
 import {
   afterOpening, ayahBounds, ayahSegments, chapterPace, chapterProblems, chapterRecordsBySurah, chapterVerdict, cutStale, frameAt, framesMs, joinCut, levels,
   inPause, manualCut, mergedSilences, qfDrift, MIN_AGREEMENT, MIN_AYAH_SEC, mp3Frames, SEPARATE_LETTERS, nextWindow, qfAgrees, qfGap, qfWordsFit,
@@ -1053,15 +1054,33 @@ async function listUnsure(dir) {
   else await rm(file, { force: true });
 }
 
+/** A recording whose cut failed its checks: known for good, where any other failure may pass. */
+class NotCuttable extends Error {}
+
 async function cutChapter(reciter, surah, fresh = null) {
   const folder = dirOf(reciter);
   if (existsSync(chapterFile(folder, surah))) return true;
+  const dir = path.join(AUDIO, folder);
+  const chapter = await cutInto(dir, reciter, surah, fresh);
+  await writeFile(chapterFile(folder, surah), JSON.stringify(chapter));
+  await cutKept(reciter, surah);
+  return true;
+}
+
+/** After a surah's cut is in place: no rejection stands against it, and its unsure joins are listed. */
+async function cutKept(reciter, surah) {
+  await rm(rejectedFile(dirOf(reciter), surah), { force: true });
+  await listUnsure(path.join(AUDIO, dirOf(reciter)));
+}
+
+/** One surah cut from its recording, its ayah files written into `dir`; its chapter, for the caller to keep. */
+async function cutInto(dir, reciter, surah, fresh) {
+  const folder = dirOf(reciter);
   if (removedRecitation(keyOf(reciter))) throw new Error(`the Quran Foundation no longer publishes ${reciter.name}`);
   const listing = fresh ?? await patiently(() => chapterRecording(reciter, surah));
   const rejected = await readFile(rejectedFile(folder, surah), 'utf8').then(JSON.parse, () => null);
-  if (rejected && !cutStale(rejected, listing)) throw new Error(`not offered ayah by ayah: ${rejected.problems.slice(0, 2).join('; ')}`);
+  if (rejected && !cutStale(rejected, listing)) throw new NotCuttable(`not offered ayah by ayah: ${rejected.problems.slice(0, 2).join('; ')}`);
   if (!await aligner()) throw new Error(`cutting it into ayahs needs the alignment service: ${alignerNeeded()}`);
-  const dir = path.join(AUDIO, folder);
   await mkdir(dir, { recursive: true });
   const source = path.join(dir, `${pad(surah)}.source.${process.pid}.mp3`);
   try {
@@ -1083,13 +1102,10 @@ async function cutChapter(reciter, surah, fresh = null) {
       await writeFile(rejectedFile(folder, surah), JSON.stringify({
         chapterId: reciter.chapterId, surah, source: sourceInfo, problems, joins: placed.joins, windows: placed.windows, openings: placed.openings,
       }, null, 1));
-      throw new Error(`not offered ayah by ayah: ${fatal.slice(0, 2).join('; ')}${fatal.length > 2 ? ` (and ${fatal.length - 2} more)` : ''}`);
+      throw new NotCuttable(`not offered ayah by ayah: ${fatal.slice(0, 2).join('; ')}${fatal.length > 2 ? ` (and ${fatal.length - 2} more)` : ''}`);
     }
     const written = await writeAyahs({ dir, surah, bytes, parsed, placed, timings, source: sourceInfo });
-    await writeFile(chapterFile(folder, surah), JSON.stringify(unsure.length ? { ...written, unsure } : written));
-    await rm(rejectedFile(folder, surah), { force: true });
-    await listUnsure(dir);
-    return true;
+    return unsure.length ? { ...written, unsure } : written;
   } finally {
     await rm(source, { force: true });
   }
@@ -1329,7 +1345,10 @@ async function syncReciter(reciter, entry) {
 /**
  * `reconcile` for a chapter reciter: a surah whose recording or timings
  * changed since it was cut is cut again from the snapshot's, one QF no longer
- * lists is removed, and a rejection the change may undo is tried again.
+ * lists is removed, and a rejection the change may undo is tried again. The
+ * cut on disk stays until the new one is made (`replaceSurah`). One that could
+ * not be made now fails the reciter's sync, so its token is kept and the next
+ * sync tries again; one whose new recording cannot be cut at all is removed.
  */
 async function reconcileCuts(reciter, records) {
   const folder = dirOf(reciter);
@@ -1337,6 +1356,7 @@ async function reconcileCuts(reciter, records) {
   const bySurah = chapterRecordsBySurah(records);
   const onDisk = new Set(names.filter(name => /^\d{6}\.mp3$/.test(name) || /^\d{3}\.(rejected\.)?json$/.test(name)).map(name => Number(name.slice(0, 3))));
   const refreshed = [];
+  const waiting = [];
   await inParallel([...onDisk].sort((a, b) => a - b), async surah => {
     const fresh = bySurah.get(surah);
     const file = existsSync(chapterFile(folder, surah)) ? chapterFile(folder, surah) : rejectedFile(folder, surah);
@@ -1344,12 +1364,30 @@ async function reconcileCuts(reciter, records) {
     if (kept && fresh?.file && !cutStale(kept, fresh)) return;
     // A cut still being made has no chapter file yet: left for the next sync unless a day old.
     if (!kept && await newestFileMs(path.join(AUDIO, folder), names, surah) > Date.now() - UNFINISHED_GRACE_MS) return;
+    if (kept && fresh?.file && file === chapterFile(folder, surah)) {
+      try {
+        await replaceSurah(path.join(AUDIO, folder), surah, staged => cutInto(staged, reciter, surah, fresh));
+        await cutKept(reciter, surah);
+        await removePassages(reciter.id, surah);
+        refreshed.push(surah);
+      } catch (err) {
+        if (err instanceof NotCuttable) {
+          await removeChapter(folder, surah, names);
+          await removePassages(reciter.id, surah);
+          console.error(`  ${reciter.name}, surah ${surah}: ${err.message}`);
+        } else {
+          waiting.push(`surah ${surah} changed but was not cut again, its old cut kept: ${err.message}`);
+        }
+      }
+      return;
+    }
     await removeChapter(folder, surah, names);
     await rm(rejectedFile(folder, surah), { force: true });
     await removePassages(reciter.id, surah);
     if (!kept || !fresh?.file) return;
     await cutChapter(reciter, surah, fresh).then(() => refreshed.push(surah), err => console.error(`  ${reciter.name}, surah ${surah}: ${err.message}`));
   }, 1);
+  if (waiting.length) throw new Error(waiting.join('; '));
   return refreshed.sort((a, b) => a - b);
 }
 
@@ -1399,7 +1437,7 @@ async function syncCommand(args) {
   const due = onDisk.filter(Boolean).filter(reciter =>
     !state.reciters[keyOf(reciter)]?.removed && (!args.includes('--if-due') || syncDue(state.reciters[keyOf(reciter)])));
   if (!due.length) {
-    say('  nothing due: every recitation on this machine was synced in the last six days');
+    say('  nothing due: every recitation on this machine was synced in the last day');
     return;
   }
   const release = takeSyncLock();

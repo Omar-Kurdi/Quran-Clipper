@@ -13,8 +13,12 @@
 
 /** The most the Foundation allows stored content to go without a sync. */
 export const SYNC_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-/** A sync is started a day early, so a missed run or a slow one never lets content pass the seven days. */
-export const SYNC_DUE_AFTER_MS = 6 * 24 * 60 * 60 * 1000;
+/**
+ * Synced daily, so what the Foundation corrects is here within a day. Short of
+ * 24 hours because the running studio checks every six: the fourth check after
+ * a sync comes just under a day after it, and must find it due.
+ */
+export const SYNC_DUE_AFTER_MS = 20 * 60 * 60 * 1000;
 
 /** Whether a reciter last synced at `entry.syncedAt` must be synced again. */
 export function syncDue(entry, now = Date.now()) {

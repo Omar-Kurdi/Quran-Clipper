@@ -831,8 +831,8 @@ the copy has gone more than seven days unsynced, projects are left unchecked and
 Without the keys, projects are checked against the open API as before.
 
 The built-in reciters' recordings on disk are kept current through the Foundation's Content Sync
-API, also at least every seven days: `./start.sh` and the running studio (every six hours) sync
-each recitation once six days have passed, fetch again any surah whose files or word timings the
+API, daily: `./start.sh` and the running studio (which looks every six hours) sync
+each recitation not synced in the last day, fetch again any surah whose files or word timings the
 Foundation changed, and remove anything it no longer publishes (`node scripts/qf-reciters.mjs sync`
 does the same by hand). With the client id and secret, a surah's first download is listed from
 the same Content Sync snapshot, or from the open API when the snapshot cannot be reached. Syncing needs the client id and secret.
