@@ -703,8 +703,10 @@ last token, and on any change fetches the recitation's snapshot and compares eac
 a chapter whose files, word timings or change times differ is fetched again from the snapshot, one
 no longer listed is removed, and so are the stitched passages made from either; a deleted recitation
 loses its recordings. It runs from `./start.sh` and every six hours from the studio's server
-(`src/instrumentation.ts`) once six days have passed, under a lock, and needs the client id and
-secret (Content Sync has no open equivalent). State is in `qf-audio/sync.json`.
+(`src/instrumentation.ts`), syncing what was not synced in the last day, under a lock, and needs the client id and
+secret (Content Sync has no open equivalent). State is in `qf-audio/sync.json`. A changed surah of a
+chapter reciter keeps its old cut until the new one is made, so a sync with the aligner off takes
+nothing away; the reciter stays due and the next sync tries again.
 
 The chapter-recording era -- per-ayah corrections, measured stretches, the timing-pair audit and
 the tools that made them -- is in the git history before this change.

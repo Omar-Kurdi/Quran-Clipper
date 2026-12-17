@@ -6,7 +6,8 @@ import {
 type StoredChapter = Parameters<typeof withSources>[0];
 type AudioRecord = Parameters<typeof withSources>[1][number];
 
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 
 // Al-Sudais's 1:1-2 as the Content Sync snapshot of recitations:3 lists them (2026-10-16).
 const record = (ayah: number, overrides: Partial<AudioRecord> = {}): AudioRecord => ({
@@ -19,12 +20,13 @@ const chapter = (...ayahs: StoredChapter['ayahs']): StoredChapter => ({ qfId: 3,
 const downloaded = Date.parse('2026-10-15T12:00:00Z');
 
 describe('when a sync is due', () => {
-  it('is due when never synced, and a day before the seven days run out', () => {
+  it('is due when never synced, and daily after that', () => {
     const now = Date.parse('2026-10-16T00:00:00Z');
     expect(syncDue(undefined, now)).toBe(true);
-    expect(syncDue({ syncedAt: new Date(now - 5 * DAY).toISOString() }, now)).toBe(false);
-    expect(syncDue({ syncedAt: new Date(now - 6 * DAY).toISOString() }, now)).toBe(true);
-    expect(6 * DAY).toBeLessThan(SYNC_MAX_AGE_MS);
+    expect(syncDue({ syncedAt: new Date(now - 18 * HOUR).toISOString() }, now)).toBe(false);
+    // The studio checks every six hours, each sync ending moments after its check began.
+    expect(syncDue({ syncedAt: new Date(now - DAY + 60_000).toISOString() }, now)).toBe(true);
+    expect(DAY).toBeLessThan(SYNC_MAX_AGE_MS);
   });
 });
 

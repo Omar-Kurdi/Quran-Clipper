@@ -326,7 +326,7 @@ async function syncCommand(args) {
   const due = wanted(state, added).filter(resource => !state.resources[resource] || state.resources[resource].lastError ||
     (!state.resources[resource].removed && (!args.includes('--if-due') || syncDue(state.resources[resource]))));
   if (!due.length) {
-    say('  nothing due: the text was synced in the last six days');
+    say('  nothing due: the text was synced in the last day');
     return;
   }
   const release = takeLock();
