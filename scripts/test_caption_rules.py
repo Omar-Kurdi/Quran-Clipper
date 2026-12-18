@@ -321,6 +321,20 @@ e = align.Segment("2:1", 0, 2, 0.0, 1.0, 0.9, False)
 f = align.Segment("2:1", 3, 5, 2.5, 3.0, 0.9, False)
 align._close_gaps([e, f], 3.0, [(1.1, 2.4)])
 check("a long silence: the join comes just before the voice resumes", ok=e.end == f.start == 2.3, detail=f"join at {e.end}s, silence 1.10-2.40s")
+# Al-Fatiha then Al-A'raf in prayer: 1:7 ends at 23.6s, the amin and a silence, 7:80 at 36.3s.
+g = align.Segment("1:7", 0, 8, 13.6, 23.6, 0.9, False)
+h = align.Segment("7:80", 0, 12, 36.3, 47.9, 0.9, False)
+align._close_gaps([g, h], 480.0, [(29.0, 36.0)])
+check("a seven-second silence stays open for the studio to shade", ok=(g.end, h.start) == (29.0, 35.9), detail=f"1:7 ends {g.end}s, 7:80 starts {h.start}s")
+# 7:87's «ٱلْحَـٰكِمِينَ» placed at 182.73-184.37s, its long vowel held to 188s, then 7:88.
+n = align.Segment("7:87", 16, 18, 180.7, 184.37, 0.9, False)
+o = align.Segment("7:88", 0, 12, 189.77, 201.7, 0.9, False)
+align._close_gaps([n, o], 480.0, [(180.16, 180.86), (188.02, 188.48), (188.66, 189.72)])
+check("a long gap between words with the voice held over it is still closed", ok=n.end == o.start == 189.62, detail=f"join at {n.end}s")
+k = align.Segment("2:1", 0, 2, 0.0, 1.0, 0.9, False)
+m = align.Segment("2:2", 0, 2, 5.5, 6.0, 0.9, False)
+align._close_gaps([k, m], 6.0, [(1.2, 5.4)])
+check("a pause the studio would not shade is still closed", ok=k.end == m.start == 5.3, detail=f"join at {k.end}s, the silence ends 5.40s")
 
 print("\nan ayah no phrase claimed, at the end of the text")
 # Saad al-Ghamdi runs 107:6 into 107:7, and the phrase holding both is claimed for 107:6 alone.
@@ -345,6 +359,30 @@ check(
     "a caption lists its unheard word, with when it was placed, and is checked once",
     ok=caption.checks == ["misheard"] and caption.unheard == [{"word": 22, "start": 1.5, "end": 2.0}],
     detail=f"got {caption.checks} {caption.unheard}",
+)
+
+print("\npassages -- Al-Fatiha, then a passage that opened early")
+
+# In prayer: Al-Fatiha, then Al-A'raf from 7:80. Detection opened at 7:78,
+# word for word 7:91, and 7:78-79 were forced in after Al-Fatiha as skipped.
+prayer = corpus.words_for_range(1, 2, 7) + corpus.words_for_range(7, 78, 82)
+check(
+    "Al-Fatiha and Al-A'raf are two passages",
+    ok=sorted(set(align._passages(prayer))) == [0, 1] and set(align._passages(corpus.words_for_range(74, 11, 30))) == {0},
+)
+from_80 = [i for i, (key, _, _) in enumerate(prayer) if key not in ("7:78", "7:79")]
+check(
+    "the ayahs a later passage opened early on are left out",
+    ok=align._restore_skipped_ayahs(from_80, prayer) == from_80,
+)
+check(
+    "and are not reported as skipped",
+    ok=align.skipped_ayahs(prayer, [align.Segment(prayer[i][0], 0, 0, 0.0, 1.0, 1.0) for i in from_80]) == [],
+)
+without_81 = [i for i, (key, _, _) in enumerate(prayer) if key != "7:81"]
+check(
+    "an ayah stepped over inside the later passage is still restored",
+    ok="7:81" in {prayer[i][0] for i in align._restore_skipped_ayahs(without_81, prayer)},
 )
 
 print(f"\n{'FAILED: ' + ', '.join(FAILED) if FAILED else 'all checks passed'}")

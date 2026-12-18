@@ -257,5 +257,47 @@ check(
     ok=align._absorb_orphan_words([(2, 3, 0.66, 4.56, 9.65)], ["إِذَا سَجَى"], duha)[0][0] == 1,
 )
 
+print("\nsaid again, or the rest of the ayah the reading stopped inside")
+# Al-A'raf 7:86 ends «وَٱنظُرُوا۟ كَيْفَ كَانَ عَـٰقِبَةُ ٱلْمُفْسِدِينَ», close to 7:84's
+# «فَٱنظُرْ كَيْفَ كَانَ عَـٰقِبَةُ ٱلْمُجْرِمِينَ». Abdulaziz Al-Sarawi's tail of 7:86
+# decoded with ف for و and a garbled last word, matched 7:84 word by word, and
+# went on screen as 7:84 said again while 7:86's last five words were lost.
+araf = corpus.words_for_range(7, 84, 86)
+at = {(key, position): i for i, (key, position, _) in enumerate(araf)}
+inside_86 = at[("7:86", 18)]
+heard_tail = "فَانظُرْ كَيْفَ كَانَ عَاقِبَةُ الْمُفِْقِ"
+back_to_84 = align.match_decoded_to_range(heard_tail, araf, inside_86 + 1, two_ayahs=True)
+check(
+    "the tail of 7:86 reads as 7:84 word by word -- the trap",
+    ok=back_to_84 is not None and araf[back_to_84[0]][0] == "7:84",
+    detail=f"matched {back_to_84}",
+)
+finished = align._finish_the_ayah(heard_tail, araf, back_to_84, inside_86, set(range(inside_86 + 1)))
+check(
+    "but a reading stopped inside 7:86 finishes 7:86",
+    ok=(finished[0], finished[1]) == (inside_86 + 1, at[("7:86", 23)]),
+    detail=f"got {finished}",
+)
+# As it happened: «فَكَثَّرَكُمْ» was heard «فَكَسِّبُوا», so the reading stopped a word earlier.
+before_word_19 = at[("7:86", 17)]
+finished = align._finish_the_ayah(heard_tail, araf, back_to_84, before_word_19, set(range(before_word_19 + 1)))
+check(
+    "even when the word before the rest went unheard",
+    ok=(finished[0], finished[1]) == (inside_86 + 1, at[("7:86", 23)]),
+    detail=f"got {finished}",
+)
+after_85 = at[("7:85", 36)]
+said_84 = (at[("7:84", 3)], at[("7:84", 7)], 1.0)
+check(
+    "7:84 heard again once 7:85 is finished is still a repeat",
+    ok=align._finish_the_ayah("فَانظُرْ كَيْفَ كَانَ عَاقِبَةُ الْمُجْرِمِينَ", araf, said_84, after_85, set(range(after_85 + 1)))
+    == said_84,
+)
+check(
+    "and so is a run that reads nothing like the ayah's rest",
+    ok=align._finish_the_ayah("فَانظُرْ كَيْفَ كَانَ عَاقِبَةُ الْمُجْرِمِينَ", araf, said_84, inside_86, set(range(inside_86 + 1)))
+    == said_84,
+)
+
 print(f"\n{'FAILED: ' + ', '.join(FAILED) if FAILED else 'all checks passed'}")
 sys.exit(1 if FAILED else 0)

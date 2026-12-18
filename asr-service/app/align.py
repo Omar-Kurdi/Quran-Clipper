@@ -1021,6 +1021,25 @@ def _ayah_bounds(ref_words: list[tuple[str, int, str]]) -> dict[str, tuple[int, 
     return bounds
 
 
+def _passages(ref_words: list[tuple[str, int, str]]) -> list[int]:
+    """Which passage of the reference each word is in, counting from 0.
+
+    A reference is one run of consecutive ayahs or several: Al-Fatiha before a
+    prayer's passage, 1:2-7 then 7:78-102. Each run opens on its own, and
+    where it opens is a guess -- auto-detection starts early on a passage the
+    Quran repeats -- so its first ayahs are an overhang like the reference's
+    first ayahs, not ayahs stepped over between the runs.
+    """
+    passage, previous, out = 0, None, []
+    for verse_key, _, _ in ref_words:
+        surah, ayah = (int(part) for part in verse_key.split(":"))
+        if previous is not None and (surah, ayah) != previous and (surah != previous[0] or ayah != previous[1] + 1):
+            passage += 1
+        previous = (surah, ayah)
+        out.append(passage)
+    return out
+
+
 def skipped_ayahs(ref_words: list[tuple[str, int, str]], segments: list[Segment]) -> list[str]:
     """Ayahs with a caption either side of them but none of their own.
 
@@ -1034,15 +1053,18 @@ def skipped_ayahs(ref_words: list[tuple[str, int, str]], segments: list[Segment]
     phrase search legitimately stops short of -- on Al-Muddaththir 74:11-30
     four whole ayahs went missing at a coverage of 0.87, which is unremarkable.
 
-    Only interior ayahs count, which is the boundary `_restore_skipped_ayahs`
-    repairs to, read back as a check on it.
+    Only interior ayahs of a passage count (see `_passages`), which is the
+    boundary `_restore_skipped_ayahs` repairs to, read back as a check on it.
     """
-    keys = list(_ayah_bounds(ref_words))
+    passage_of = _passages(ref_words)
     captioned = {segment.verse_key for segment in segments}
-    placed = [i for i, key in enumerate(keys) if key in captioned]
-    if not placed:
-        return []
-    return [keys[i] for i in range(placed[0] + 1, placed[-1]) if keys[i] not in captioned]
+    skipped: list[str] = []
+    for passage in sorted(set(passage_of)):
+        keys = list(_ayah_bounds([word for word, p in zip(ref_words, passage_of) if p == passage]))
+        placed = [i for i, key in enumerate(keys) if key in captioned]
+        if placed:
+            skipped += [keys[i] for i in range(placed[0] + 1, placed[-1]) if keys[i] not in captioned]
+    return skipped
 
 
 #: How many candidate boundaries a single phrase may swallow. Raising this
@@ -1766,11 +1788,41 @@ def _finish_before_restart(
 WHOLE_TEXT = ("", "start", "end", "both")
 
 
-def _passed_over(first: int, last: int, lowest: int, highest: int, whole: str) -> bool:
+#: The `WHOLE_TEXT` values that vouch for the text's start, and for its end.
+WHOLE_FROM_START = ("start", "both")
+WHOLE_TO_END = ("end", "both")
+
+
+def _passed_over(first: int, last: int, reach: tuple[int, int], vouched: tuple[bool, bool]) -> bool:
     """Whether the reading stepped over the ayah of words `first`-`last`: claimed text either side, or an end ``whole`` vouches for."""
-    before = lowest < first or whole in ("start", "both")
-    after = last < highest or whole in ("end", "both")
-    return before and after
+    lowest, highest = reach
+    return (lowest < first or vouched[0]) and (last < highest or vouched[1])
+
+
+def _stepped_over(claimed: set[int], ref_words: list[tuple[str, int, str]], whole: str) -> list[tuple[str, int, int]]:
+    """(ayah, first word, last word) of every ayah the reading passed over without claiming a word of it.
+
+    Each passage (`_passages`) is judged on its own claimed text: Al-Fatiha
+    claimed before a passage that opened two ayahs early is not the reading
+    stepping over them. Recited after Al-Fatiha in prayer, Al-A'raf 7:78-79 --
+    word for word 7:91 and nearly 7:93, so detection opened there -- were forced
+    over the ten seconds after Al-Fatiha that read as nothing, and 7:80's first
+    words. ``whole`` speaks for the first passage's start and the last one's
+    end, the text's own.
+    """
+    passage_of = _passages(ref_words)
+    reach: dict[int, tuple[int, int]] = {}
+    for word in claimed:
+        low, high = reach.get(passage_of[word], (word, word))
+        reach[passage_of[word]] = (min(low, word), max(high, word))
+    skipped = []
+    for verse_key, (first, last) in _ayah_bounds(ref_words).items():
+        passage = passage_of[first]
+        vouched = (passage == 0 and whole in WHOLE_FROM_START, passage == passage_of[-1] and whole in WHOLE_TO_END)
+        if passage in reach and _passed_over(first, last, reach[passage], vouched):
+            if not any(word in claimed for word in range(first, last + 1)):
+                skipped.append((verse_key, first, last))
+    return skipped
 
 
 def _restore_skipped_ayahs(script: list[int], ref_words: list[tuple[str, int, str]], whole: str = "") -> list[int]:
@@ -1802,14 +1854,9 @@ def _restore_skipped_ayahs(script: list[int], ref_words: list[tuple[str, int, st
     if not claimed:
         return script
 
-    lowest, highest = min(claimed), max(claimed)
     restored = list(script)
 
-    for verse_key, (first, last) in _ayah_bounds(ref_words).items():
-        if not _passed_over(first, last, lowest, highest, whole):
-            continue
-        if any(word in claimed for word in range(first, last + 1)):
-            continue
+    for verse_key, first, last in _stepped_over(claimed, ref_words, whole):
         # Where the script first steps past this ayah is where it was skipped.
         at = next((p for p, word in enumerate(restored) if word > last), len(restored))
         restored[at:at] = range(first, last + 1)
@@ -1950,6 +1997,60 @@ def _said_again(match: tuple[int, int, float]) -> bool:
     return match[2] >= MIN_SAID_AGAIN_SCORE
 
 
+#: How much better, letter by letter, a run already said must read than the
+#: rest of the ayah the reading stopped inside before it is taken as said
+#: again: see `_finish_the_ayah`.
+FINISH_AYAH_MARGIN = 0.05
+#: How many unheard words the rest of that ayah may start past the cursor.
+FINISH_AYAH_SKIP = 2
+
+
+def _letters_ratio(tokens: list[str], corpus: list[str], start: int, end: int) -> float:
+    """How well skeleton `tokens` read the reference words `start`-`end`, letter by letter."""
+    return difflib.SequenceMatcher(None, " ".join(tokens), " ".join(corpus[start : end + 1]), autojunk=False).ratio()
+
+
+def _finish_the_ayah(
+    decoded: str, ref_words: list[tuple[str, int, str]], match: tuple[int, int, float], reached: int, said: set[int]
+) -> tuple[int, int, float]:
+    """`match`, or the rest of the ayah the reading stopped inside where that reads about as well.
+
+    A window matching only words already said is a repeat -- unless the reading
+    stopped in the middle of an ayah and the window reads its remaining words
+    nearly as well. Word by word, one misheard letter decides it: Al-A'raf 7:86
+    ends «وَٱنظُرُوا۟ كَيْفَ كَانَ عَـٰقِبَةُ ٱلْمُفْسِدِينَ», 7:84 «فَٱنظُرْ كَيْفَ
+    كَانَ عَـٰقِبَةُ ٱلْمُجْرِمِينَ»; read «فَانظُرْ ... ٱلْمُفِْق» after 7:86's
+    «فَكَثَّرَكُمْ», the tail scored 0.60 against 7:84's 0.88, 7:84 went on screen
+    as said again and 7:86's last five words were never placed. Letter by letter
+    the two are 0.84 and 0.86. The rest may start a word or two past the cursor:
+    there «فَكَثَّرَكُمْ» itself was heard «فَكَسِّبُوا» and left unclaimed.
+    """
+    cursor = reached + 1
+    if not _stopped_inside_an_ayah(ref_words, match, reached, said):
+        return match
+    tokens = [t for t in (_skeleton(t) for t in _vocatives_joined(decoded.split())) if t]
+    corpus = _skeletons(ref_words)
+    back = _letters_ratio(tokens, corpus, match[0], match[1])
+    last = _ayah_end(ref_words, cursor)
+    ratio, start, end = max(
+        (_letters_ratio(tokens, corpus, start, end), start, end)
+        for start in range(cursor, min(last, cursor + FINISH_AYAH_SKIP) + 1)
+        for end in range(start, min(last, start + len(tokens) + 1) + 1)
+    )
+    return (start, end, ratio) if ratio >= max(MIN_ASSIGN_SCORE, back - FINISH_AYAH_MARGIN) else match
+
+
+def _stopped_inside_an_ayah(ref_words: list[tuple[str, int, str]], match: tuple[int, int, float], reached: int, said: set[int]) -> bool:
+    """Did the reading stop inside an ayah, unsaid words of it left, with `match` wholly behind it?"""
+    cursor = reached + 1
+    return (
+        0 <= reached
+        and match[1] < cursor < len(ref_words)
+        and cursor not in said
+        and ref_words[cursor][0] == ref_words[reached][0]
+    )
+
+
 def _goes_back_over_unsaid(match: tuple[int, int, float], reached: int, said: set[int]) -> bool:
     """Does this window go back over words the route never said, rather than ones it did?
 
@@ -2085,6 +2186,8 @@ def assign_phrase_ranges_by_decode(
                 match = match_decoded_to_range(
                     decoded, ref_words, cursor, near_only=not carries_position(decoded), two_ayahs=j == i + 1
                 )
+                if match is not None and match[1] < cursor:
+                    match = _finish_the_ayah(decoded, ref_words, match, reached, said)
                 slot = states.setdefault(j, {})
                 unclaimed = (explained, used + 1, assignments, decodes)
                 if match is None or match[2] < MIN_ASSIGN_SCORE:
@@ -2997,6 +3100,34 @@ def _held_through(start: float, end: float, hush: list[tuple[float, float]] | No
 
 #: How long before the voice resumes a caption change comes, inside the silence it is seated in: see `_close_gaps`.
 JOIN_LEAD_SEC = 0.1
+#: A silence between two segments longer than this is left open, with no
+#: caption over it, so the studio can shade it Not Quran: it does once a
+#: stretch is 4 s after a 0.3 s margin either side (`src/lib/nonRecitation.ts`).
+#: Closed, the caption before it ran on over it -- Al-Fatiha's 1:7 over the
+#: seven silent seconds before Al-A'raf 7:80. Only a measured silence, never
+#: the gap between two words as aligned: the aligner ends a word where its long
+#: final vowel starts, and Al-Sarawi's «ٱلْحَـٰكِمِينَ» ending 7:87 was placed
+#: four seconds short of its end, a gap that held his voice. What is heard
+#: before a silence, such as an amin, stays under the caption.
+OPEN_GAP_SEC = 4.6
+
+
+def _join_in(gap_start: float, gap_end: float, quiet: list[tuple[float, float]]) -> tuple[float, float]:
+    """Where the caption before a gap ends and the one after starts: see `_close_gaps`."""
+    # The quiet actually lying between them, if any. The longest one, so a
+    # breath broken into two short dips is judged on the real pause rather
+    # than on whichever came first.
+    overlaps = [(max(s, gap_start), min(e, gap_end)) for s, e in quiet if min(e, gap_end) > max(s, gap_start)]
+    if not overlaps:
+        # Words that run together with no measured quiet between them --
+        # splitting the difference is as good as anything.
+        middle = round((gap_start + gap_end) / 2, 3)
+        return middle, middle
+    start, end = max(overlaps, key=lambda span: span[1] - span[0])
+    if end - JOIN_LEAD_SEC - start > OPEN_GAP_SEC:
+        return round(start, 3), round(end - JOIN_LEAD_SEC, 3)
+    middle = round(max((start + end) / 2, end - JOIN_LEAD_SEC), 3)
+    return middle, middle
 
 
 def _close_gaps(
@@ -3025,27 +3156,12 @@ def _close_gaps(
     its first word (the owner's choice, 2026-10-17: in the middle of a long
     pause the next caption showed a second before it was said). A silence too
     short for that keeps the join in its middle.
+
+    Except over a silence longer than `OPEN_GAP_SEC`, which stays open.
     """
     quiet = pauses or []
     for earlier, later in zip(segments, segments[1:]):
-        gap_start, gap_end = earlier.end, later.start
-        # The quiet actually lying between them, if any. The longest one, so a
-        # breath broken into two short dips is judged on the real pause rather
-        # than on whichever came first.
-        overlaps = [
-            (max(s, gap_start), min(e, gap_end))
-            for s, e in quiet
-            if min(e, gap_end) > max(s, gap_start)
-        ]
-        if overlaps:
-            start, end = max(overlaps, key=lambda span: span[1] - span[0])
-            middle = round(max((start + end) / 2, end - JOIN_LEAD_SEC), 3)
-        else:
-            # Words that run together with no measured quiet between them --
-            # splitting the difference is as good as anything.
-            middle = round((gap_start + gap_end) / 2, 3)
-        earlier.end = middle
-        later.start = middle
+        earlier.end, later.start = _join_in(earlier.end, later.start, quiet)
     if segments and 0 < duration - segments[-1].end < 2.0:
         segments[-1].end = round(duration, 3)
     return segments

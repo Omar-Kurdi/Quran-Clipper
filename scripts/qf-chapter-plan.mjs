@@ -673,6 +673,71 @@ export const SEPARATE_LETTERS = new Set([
 
 // -- Content Sync ---------------------------------------------------------------------------------------------------
 
+/** Seconds between where a set of ayah timings ends and where the recording does; Infinity for none. */
+const endMiss = (timings, duration) => {
+  const end = Math.max(...(timings ?? []).map(timing => Number(timing.timestamp_to)).filter(Number.isFinite));
+  return Number.isFinite(end) ? Math.abs(end / 1000 - duration) : Infinity;
+};
+
+/** How far before and after an ayah's timed start a pause may be and still count as the pause it starts at, seconds. */
+const PAUSE_BEFORE_SEC = 0.6;
+const PAUSE_AFTER_SEC = 0.2;
+
+/**
+ * The share of a set of ayah timings' starts, the first left out, that have a
+ * pause just before them in the recording: the reciter pauses at most joins,
+ * so timings of this recording start most ayahs at one, and another's few.
+ */
+export function pauseShare(timings, db, hop = LEVEL_HOP) {
+  const floor = speechLevel(db) - PAUSE_DEPTH_DB;
+  const starts = (timings ?? []).slice(1).map(timing => Number(timing.timestamp_from) / 1000).filter(Number.isFinite);
+  const atPause = start => {
+    for (let i = Math.max(0, Math.floor((start - PAUSE_BEFORE_SEC) / hop)); i < Math.min(db.length, Math.ceil((start + PAUSE_AFTER_SEC) / hop)); i++) {
+      if (db[i] < floor) return true;
+    }
+    return false;
+  };
+  return starts.length ? starts.filter(atPause).length / starts.length : 0;
+}
+
+/** How much more of its starts the open API's timings must have at pauses to be taken over the snapshot's. */
+const PAUSE_SHARE_MARGIN = 0.1;
+/** Two sets of timings whose ayah starts differ by more than this, seconds, at the median, are of different readings. */
+const SETS_DIFFER_SEC = 0.5;
+
+const medianStartGap = (a, b) => {
+  const starts = new Map(b.map(timing => [timing.ayah, Number(timing.timestamp_from)]));
+  const gaps = a.filter(timing => starts.has(timing.ayah)).map(timing => Math.abs(Number(timing.timestamp_from) - starts.get(timing.ayah)) / 1000)
+    .sort((x, y) => x - y);
+  return gaps.length ? gaps[Math.floor(gaps.length / 2)] : Infinity;
+};
+
+/**
+ * Which of a recording's two sets of Foundation timings to cut by: the Content
+ * Sync snapshot's -- which alone carry word timings -- unless the open API's,
+ * for the same file, start clearly more of its ayahs at the reciter's pauses
+ * (`pauseShare`), or as many where the two sets differ and the open API's end
+ * nearer the recording's end. The snapshot listed Saad al-Ghamdi's timings
+ * for Abdullah Ali Jabir's every surah (2026-12-18), and 151 of his joins went
+ * unsure; his 37 had 0.83 of the open API's starts at a pause and 0.52 of the
+ * snapshot's. Where his recording is as long as Al-Ghamdi's, ends alone could
+ * not tell them apart: his 105 ends 0.07 s after Al-Ghamdi's timings. His 93
+ * has 0.80 of each set's starts at a pause; the open API's end 0.07 s from
+ * it, Al-Ghamdi's 0.58 s. Yasser ad-Dossary's snapshot timings for 2-78 are
+ * of another reading too (his 55: 0.26 at a pause, the open API's 0.87). For
+ * Al-Muaiqly it is the open API's that are of another reading, so neither set
+ * is taken on trust.
+ */
+export function timingsForRecording(keyed, open, { duration, db, hop = LEVEL_HOP }) {
+  if (!open?.length) return { timings: keyed, from: 'snapshot' };
+  if (!keyed?.length) return { timings: open, from: 'open API' };
+  const keyedShare = pauseShare(keyed, db, hop);
+  const openShare = pauseShare(open, db, hop);
+  const openBetter = openShare > keyedShare + PAUSE_SHARE_MARGIN ||
+    (openShare >= keyedShare - PAUSE_SHARE_MARGIN && medianStartGap(keyed, open) > SETS_DIFFER_SEC && endMiss(open, duration) < endMiss(keyed, duration));
+  return openBetter ? { timings: open, from: 'open API' } : { timings: keyed, from: 'snapshot' };
+}
+
 /** A chapter-recitation snapshot's surah files and ayah timings, by surah: `surah -> { file, ayahs }`. */
 export function chapterRecordsBySurah(records) {
   const bySurah = new Map();
