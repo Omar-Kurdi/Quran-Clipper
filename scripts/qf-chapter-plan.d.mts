@@ -47,3 +47,5 @@ export declare function cutStale(chapter: { source?: CutSource } | null | undefi
 export declare const SEPARATE_LETTERS: Set<string>;
 export declare const QF_NARROW_SEC: number;
 export declare function qfGap(before: Partial<AyahTiming> | undefined, after: Partial<AyahTiming> | undefined): number | null;
+export declare function pauseShare(timings: Partial<AyahTiming>[] | undefined, db: ArrayLike<number>, hop?: number): number;
+export declare function timingsForRecording<T extends Partial<AyahTiming> & { ayah?: number }>(keyed: T[], open: T[] | undefined, recording: { duration: number; db: ArrayLike<number>; hop?: number }): { timings: T[]; from: 'snapshot' | 'open API' };

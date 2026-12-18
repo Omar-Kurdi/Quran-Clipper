@@ -58,6 +58,7 @@ import { replaceSurah } from './qf-replace.mjs';
 import {
   afterOpening, ayahBounds, ayahSegments, chapterPace, chapterProblems, chapterRecordsBySurah, chapterVerdict, cutStale, frameAt, framesMs, joinCut, levels,
   inPause, manualCut, mergedSilences, qfDrift, MIN_AGREEMENT, MIN_AYAH_SEC, mp3Frames, SEPARATE_LETTERS, nextWindow, qfAgrees, qfGap, qfWordsFit,
+  timingsForRecording,
 } from './qf-chapter-plan.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -386,6 +387,25 @@ async function chapterRecording(reciter, surah) {
   };
 }
 
+/**
+ * The Foundation's timings to cut a recording by (`timingsForRecording`): the
+ * snapshot's, or the open API's for the same file where those fit the
+ * recording better.
+ */
+async function recordingTimings(reciter, surah, listing, pcm) {
+  const keyed = listing.ayahs.map(timingOf);
+  const open = await fetchAllowed(`${OPEN_API}/chapter_recitations/${reciter.chapterId}/${surah}?segments=true`, {
+    headers: { Accept: 'application/json', 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(60_000),
+  }).then(res => (res.ok ? res.json() : null), () => null);
+  const file = open?.audio_file;
+  const sameFile = file?.audio_url === listing.file.audio_url;
+  const { timings, from } = timingsForRecording(keyed, sameFile ? (file.timestamps ?? []).map(timingOf) : [], {
+    duration: pcm.length / PCM_RATE, db: levels(pcm, PCM_RATE, undefined, 1 / 32768),
+  });
+  if (from !== 'snapshot') console.log(`  ${reciter.name}, surah ${surah}: the open API's timings fit the recording better than the snapshot's; cut by them`);
+  return timings;
+}
+
 /** An ayah timing as the API and the snapshot give it (the snapshot's as text), in numbers. */
 const timingOf = record => ({
   ayah: Number(record.verse_number ?? String(record.verse_key).split(':')[1]),
@@ -438,9 +458,21 @@ function wavOf(pcm, from, to) {
  */
 const BASMALA_LINE = '1:1\tبِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ';
 
+/**
+ * Each aligner's calls one after another. It reads one at a time anyway; sent
+ * together, the calls waiting behind it got no answer within fetch's five
+ * minutes and failed -- Alaa Aqel's Al-Baqarah, with no timings of the
+ * Foundation's, sent its second readings all at once.
+ */
+const alignerQueues = new Map();
+function oneAtATime(url, call) {
+  const turn = (alignerQueues.get(url) ?? Promise.resolve()).then(call);
+  alignerQueues.set(url, turn.catch(() => {}));
+  return turn;
+}
+
 async function alignWindow(pcm, surah, verses, window, { basmala = false, whole: given = null } = {}) {
   await whilePaused();
-  const started = Date.now();
   const form = new FormData();
   form.append('audio', wavOf(pcm, window.from, window.to), 'window.wav');
   const lines = verses.slice(window.first, window.last + 1).map(verse => `${surah}:${verse.ayah}\t${verse.words.join(' ')}`);
@@ -449,10 +481,14 @@ async function alignWindow(pcm, surah, verses, window, { basmala = false, whole:
   // restores an ayah at that end no phrase claimed (Saad al-Ghamdi's 107:7, run on from 107:6).
   const whole = given ? [given] : [window.first === 0 && window.from === 0 && 'start', window.final && 'end'].filter(Boolean);
   if (whole.length) form.append('whole', whole.length === 2 ? 'both' : whole[0]);
-  const res = await fetchAllowed(`${asr()}/align`, { method: 'POST', body: form, signal: AbortSignal.timeout(20 * 60_000) });
-  const data = await res.json().catch(() => ({}));
+  // Timed from when the aligner takes it up, not while it waits its turn (`giveWay`).
+  const { res, data, busyMs } = await oneAtATime(asr(), async () => {
+    const started = Date.now();
+    const res = await fetchAllowed(`${asr()}/align`, { method: 'POST', body: form, signal: AbortSignal.timeout(20 * 60_000) });
+    return { res, data: await res.json().catch(() => ({})), busyMs: Date.now() - started };
+  });
   if (!res.ok) throw new Error(`the aligner refused ${window.from.toFixed(1)}-${window.to.toFixed(1)}s: ${JSON.stringify(data.detail ?? data).slice(0, 200)}`);
-  await giveWay(Date.now() - started);
+  await giveWay(busyMs);
   const all = (data.words ?? []).map(word => ({ ...word, start: word.start + window.from, end: word.end + window.from }));
   // The basmala given as a line is an opening, not the surah's first ayah.
   const words = all.filter(word => String(word.verse_key).startsWith(`${surah}:`));
@@ -1087,7 +1123,7 @@ async function cutInto(dir, reciter, surah, fresh) {
     const { bytes, parsed, transcoded, pcm } = await readRecording(listing.file.audio_url, source);
     const verses = await patiently(() => chapterText(surah));
     if (verses.length !== AYAHS[surah - 1]) throw new Error(`QF lists ${verses.length} ayahs of surah ${surah}, not ${AYAHS[surah - 1]}`);
-    const timings = listing.ayahs.map(timingOf);
+    const timings = await recordingTimings(reciter, surah, listing, pcm);
     const sourceInfo = {
       url: listing.file.audio_url, size: Number(listing.file.file_size), updatedAt: listing.file.updated_at, cutAt: new Date().toISOString(),
       transcoded,
@@ -1115,11 +1151,15 @@ async function cutInto(dir, reciter, surah, fresh) {
 const lettersFromStart = (verseKey, byAligner, segments) =>
   (byAligner && SEPARATE_LETTERS.has(verseKey) && segments.length ? [[segments[0][0], 0, segments[0][2]], ...segments.slice(1)] : segments);
 
-/** The ayah files of one cut chapter, written, and the chapter file that lists them. */
+/**
+ * The ayah files of one cut chapter, written, and the chapter file that lists
+ * them. Its words timed by the Foundation where its timings fit and carry word
+ * timings -- the open API's (`recordingTimings`) carry none -- else by the aligner.
+ */
 async function writeAyahs({ dir, surah, bytes, parsed, placed, timings, source }) {
   const frameOf = seconds => Math.min(parsed.frames.length, frameAt(seconds, parsed.rate, parsed.samples));
   const edges = [...placed.cuts.map(frameOf), parsed.frames.length];
-  const useQf = qfWordsFit(placed.joins);
+  const useQf = qfWordsFit(placed.joins) && timings.some(timing => timing.segments?.length);
   const qf = placed.qf ?? new Map(timings.map(timing => [timing.ayah, timing]));
   // An ayah either side of a join the Foundation put in the reciter's voice keeps the aligner's words:
   // its timings there are for another division of the recording (Saad al-Ghamdi recites 23:102 twice,
@@ -1738,8 +1778,9 @@ async function addCommand(args) {
  * surah from anywhere -- a reciter the Foundation does not publish -- cut into
  * one file per ayah the same way, with no timings of its to go by, so every
  * join stands on a pause or a second reading. Into DIR, by default `ayahs/SSS`
- * beside the recording; a surah that fails a check leaves SSS.rejected.json
- * there saying why.
+ * beside the recording. A join nothing stands by is listed as unsure in
+ * SSS.json, as for a reciter's surah; only a problem of the whole -- a stretch
+ * not read, an ayah with no voice -- leaves SSS.rejected.json saying why.
  */
 async function cutFileCommand(args) {
   const surah = Number(args[args.indexOf('--surah') + 1]);
@@ -1760,18 +1801,22 @@ async function cutFileCommand(args) {
     const verses = await patiently(() => chapterText(surah));
     const sourceInfo = { file: path.basename(file), cutAt: new Date().toISOString(), transcoded };
     const { placed, problems } = await placeOrRefuse(pcm, surah, verses, []);
-    if (problems.length) {
+    // As a reciter's surah (`cutInto`): only a problem of the whole refuses it; a join nothing stands by is listed.
+    const { fatal, unsure } = placed.joins ? chapterVerdict(placed) : { fatal: problems, unsure: [] };
+    if (fatal.length) {
       await writeFile(path.join(dir, `${pad(surah)}.rejected.json`), JSON.stringify({
         surah, source: sourceInfo, problems, joins: placed.joins, windows: placed.windows, openings: placed.openings,
       }, null, 1));
-      console.log(`  surah ${surah}: not cut into ayahs: ${problems.join('; ')}`);
+      console.log(`  surah ${surah}: not cut into ayahs: ${fatal.join('; ')}`);
       process.exitCode = 1;
       return;
     }
-    const chapter = await writeAyahs({ dir, surah, bytes, parsed, placed, timings: [], source: sourceInfo });
+    const written = await writeAyahs({ dir, surah, bytes, parsed, placed, timings: [], source: sourceInfo });
+    const chapter = unsure.length ? { ...written, unsure } : written;
     await writeFile(path.join(dir, `${pad(surah)}.json`), JSON.stringify(chapter));
     await rm(path.join(dir, `${pad(surah)}.rejected.json`), { force: true });
-    console.log(`  surah ${surah}: ${chapter.ayahs.length} ayahs in ${dir} (${Math.round((Date.now() - started) / 60_000)} min)`);
+    const doubtful = unsure.length ? `; unsure where ${unsure.map(entry => `${surah}:${entry.ayah}`).join(', ')} start${unsure.length > 1 ? '' : 's'}` : '';
+    console.log(`  surah ${surah}: ${chapter.ayahs.length} ayahs in ${dir} (${Math.round((Date.now() - started) / 60_000)} min)${doubtful}`);
   } finally {
     await rm(source, { force: true });
   }

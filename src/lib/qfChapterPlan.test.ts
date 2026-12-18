@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   afterOpening, manualCut, qfDrift, ayahBounds, ayahSegments, chapterPace, chapterProblems, chapterRecordsBySurah, chapterVerdict, cutStale, frameAt, framesMs,
   inPause, joinCut, levels, mergedSilences, MIN_AGREEMENT, mp3Frames, nextWindow, PAUSE_DEPTH_DB, qfAgrees, qfWordsFit, speechLevel,
+  timingsForRecording,
 } from '../../scripts/qf-chapter-plan.mjs';
 
 /** An MPEG-1 layer III frame at 44.1 kHz, stereo: 417 bytes at 128 kb/s (bitrate index 9), 626 at 192 (11). */
@@ -543,5 +544,42 @@ describe('a chapter cut kept in sync', () => {
     expect(cutStale(cut, { file: file(), ayahs: [segment({ updated_at: '2026-10-18T00:00:00Z' })] })).toBe(true);
     expect(cutStale(cut, { file: null, ayahs: [] })).toBe(true);
     expect(cutStale(null, { file: file(), ayahs: [] })).toBe(true);
+  });
+});
+
+describe('timingsForRecording', () => {
+  /** A recording `seconds` long at -20 dB, with a 0.4 s pause ending at each of `pauses`. */
+  const recording = (seconds: number, pauses: number[]) => {
+    const db = new Float32Array(Math.round(seconds / 0.02)).fill(-20);
+    for (const end of pauses) for (let i = Math.round((end - 0.4) / 0.02); i < Math.round(end / 0.02); i++) db[i] = -70;
+    return { duration: seconds, db };
+  };
+  const startingAt = (seconds: number, ...starts: number[]) =>
+    [0, ...starts].map((start, i, all) => ({ ayah: i + 1, timestamp_from: start * 1000, timestamp_to: (all[i + 1] ?? seconds) * 1000 }));
+
+  it('takes the open API timings where the snapshot lists another reciter, however alike the two end', () => {
+    // Abdullah Ali Jabir's 105 ends 0.07 s after Saad al-Ghamdi's timings, which the snapshot listed for it.
+    const his = recording(31.64, [5, 11, 16, 22]);
+    const open = startingAt(31.64, 5, 11, 16, 22);
+    const another = startingAt(31.57, 6.5, 12.8, 18.1, 24);
+    expect(timingsForRecording(another, open, his)).toEqual({ timings: open, from: 'open API' });
+  });
+
+  it('takes the one ending with the recording where both start as many ayahs at pauses', () => {
+    // His 93: 0.80 of each set's starts at a pause; the open API's end 0.07 s from the recording, the snapshot's 0.58 s.
+    const his = recording(53.31, [5, 11, 16, 22]);
+    const open = startingAt(53.24, 5, 11, 16, 22, 40);
+    const another = startingAt(52.73, 5.55, 11.55, 16.55, 22.55, 35);
+    expect(timingsForRecording(another, open, his).from).toBe('open API');
+  });
+
+  it('keeps the snapshot timings that fit the recording, whatever the open API says', () => {
+    // Al-Muaiqly: the open API's timings are of another reading.
+    const his = recording(60, [10, 20, 30, 40]);
+    const keyed = startingAt(60, 10, 20, 30, 40);
+    expect(timingsForRecording(keyed, startingAt(36, 6, 12, 18, 24), his).from).toBe('snapshot');
+    // Both of this recording: the snapshot's, which carry word timings.
+    expect(timingsForRecording(keyed, startingAt(60, 10.1, 20.1, 30.1, 40.1), his).from).toBe('snapshot');
+    expect(timingsForRecording(keyed, [], his).from).toBe('snapshot');
   });
 });
