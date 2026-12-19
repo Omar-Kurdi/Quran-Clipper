@@ -236,6 +236,13 @@ describe('cuts someone has listened for', () => {
     expect(second.at).toBeGreaterThan(4.55);
     expect(second.at).toBeLessThan(4.85);
   });
+
+  it('cuts at the time itself when asked to, not in a dip inside the word before (Abdullah Ali Jabir 53:46)', () => {
+    // «وَٱلْأُنثَىٰ» has a dip at 5.70-5.76 s; «مِن» starts at 6.16 s with no pause before it.
+    const db = track(8, [5.7, 5.76, -40], [6.14, 6.18, -22]);
+    expect(manualCut({ at: 6.15, db, silences: [] }).at).toBeLessThan(5.8);
+    expect(manualCut({ at: 6.15, db, silences: [], exact: true }).at).toBeCloseTo(6.16, 1);
+  });
 });
 
 describe("the Foundation's timings out of step", () => {

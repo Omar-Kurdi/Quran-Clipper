@@ -1014,6 +1014,7 @@ async function readRecording(url, source, { local = false } = {}) {
 /**
  * Where ayahs start that someone has listened for, by reciter and surah:
  * scripts/qf-manual-cuts.json, `{ chapterId: { surah: { ayah: seconds } } }`,
+ * or `{ at: seconds, exact: true }` to cut at that time rather than the pause nearest it,
  * for joins neither the aligner nor the Foundation's timings place -- Al-Ajmy's
  * 56 opens with the surah's name and the basmala in another voice.
  */
@@ -1031,11 +1032,12 @@ const manualCuts = (chapterId, surah) => {
 function withManualCuts(placed, manual) {
   // In order, so each is looked for after the one before.
   const entries = Object.entries(manual ?? {}).sort(([a], [b]) => Number(a) - Number(b));
-  for (const [key, seconds] of entries) {
+  for (const [key, value] of entries) {
+    const { at: seconds, exact = false } = typeof value === 'number' ? { at: value } : value ?? {};
     const index = placed.verses.findIndex(verse => verse.ayah === Number(key));
     if (index < 0 || !Number.isFinite(seconds)) continue;
     const after = index > 0 ? placed.cuts[index - 1] + MIN_AYAH_SEC : 0;
-    const cut = manualCut({ at: seconds, after, db: placed.db, silences: [] });
+    const cut = manualCut({ at: seconds, after, db: placed.db, silences: [], exact });
     let join = placed.joins.find(join => join.ayah === Number(key) && Boolean(join.opening) === (index === 0));
     if (!join) {
       join = { ayah: Number(key), opening: index === 0 || undefined, index: index || undefined, cut: index };

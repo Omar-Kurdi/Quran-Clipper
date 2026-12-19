@@ -12,7 +12,9 @@
  * `--at` is where ayah `--ayah` starts, in seconds from the start of ayah
  * `--from`'s file (a passage's clock in the studio, when the passage starts
  * there); the cut goes in the pause nearest it, or for a run-on at the quietest
- * point right at it (`manualCut`). `--confirm` keeps the cut where it is.
+ * point right at it (`manualCut`); with `--exact`, at `--at` itself, for a join
+ * so tight the quietest point near it is inside a word. `--confirm` keeps the
+ * cut where it is.
  * Either way the join is no longer unsure. With `--recording`, the whole
  * surah's recording, the cut is written to scripts/qf-manual-cuts.json too, so
  * cutting the surah again keeps it.
@@ -36,12 +38,13 @@ const reciter = value('--reciter');
 const surah = Number(value('--surah'));
 const ayah = Number(value('--ayah'));
 const confirm = args.includes('--confirm');
+const exact = args.includes('--exact');
 const from = Number(value('--from') ?? ayah - 1);
 const at = Number(value('--at'));
 const recording = value('--recording');
 const chapterId = Number(String(reciter).replace(/^qfc-/, ''));
 if (!(chapterId > 0) || !(surah >= 1 && surah <= 114) || !(ayah > 1) || (!confirm && !Number.isFinite(at))) {
-  console.log('Usage: node scripts/qf-move-cut.mjs --reciter qfc-<id> --surah N --ayah A (--at SECONDS [--from AYAH] | --confirm) [--recording FILE]');
+  console.log('Usage: node scripts/qf-move-cut.mjs --reciter qfc-<id> --surah N --ayah A (--at SECONDS [--from AYAH] [--exact] | --confirm) [--recording FILE]');
   process.exit(2);
 }
 
@@ -66,7 +69,7 @@ if (!confirm) {
   // Where `--at` falls in the pair: past the files between `--from` and the ayah before.
   const lead = chapter.ayahs.slice(fromIndex, index - 1).reduce((sum, entry) => sum + entry.ms, 0) / 1000;
   const pcm = decode(Buffer.concat(bytes));
-  const cut = manualCut({ at: at - lead, after: 0.3, db: levels(pcm, RATE, undefined, 1 / 32768), silences: [] });
+  const cut = manualCut({ at: at - lead, after: 0.3, db: levels(pcm, RATE, undefined, 1 / 32768), silences: [], exact });
   split = Math.min(frames.length - 1, Math.max(1, frameAt(cut.at, rate, samples)));
 }
 
@@ -113,7 +116,7 @@ if (recording) {
   const file = path.join(ROOT, 'scripts', 'qf-manual-cuts.json');
   const manual = JSON.parse(readFileSync(file, 'utf8'));
   manual[chapterId] ??= {};
-  manual[chapterId][surah] = { ...(manual[chapterId][surah] ?? {}), [ayah]: seconds };
+  manual[chapterId][surah] = { ...(manual[chapterId][surah] ?? {}), [ayah]: exact ? { at: seconds, exact } : seconds };
   const sorted = Object.fromEntries(Object.entries(manual[chapterId]).sort(([a], [b]) => Number(a) - Number(b)));
   manual[chapterId] = Object.fromEntries(Object.entries(sorted).map(([key, cuts]) =>
     [key, Object.fromEntries(Object.entries(cuts).sort(([a], [b]) => Number(a) - Number(b)))]));
