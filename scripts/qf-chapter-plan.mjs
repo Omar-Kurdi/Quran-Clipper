@@ -369,8 +369,15 @@ export function afterOpening({ openingStart = 0, openingEnd, firstStart, db, sil
  * the reciter runs one ayah into the next, as Al-Ajmy reads 20:1-2 -- at the
  * quietest point within 0.15 s, the word boundary they heard. Never before
  * `after`, the cut before it: a pause half a second back can be that one's.
+ * `exact` cuts at `at` itself, for a join so tight the quietest point near it
+ * is inside a word: Abdullah Ali Jabir's 53:46 starts with «مِن» straight after
+ * «وَٱلْأُنثَىٰ», and the dip half a second back is inside that word.
  */
-export function manualCut({ at, db, silences, after = 0, hop = LEVEL_HOP }) {
+export function manualCut({ at, db, silences, after = 0, hop = LEVEL_HOP, exact = false }) {
+  if (exact) {
+    const frame = Math.min(db.length - 1, Math.max(0, Math.round(at / hop)));
+    return cutInLull({ db, pick: frame, lo: frame, hi: frame, silences, hop });
+  }
   const quietest = reach => {
     const lo = Math.max(0, Math.ceil(Math.max(after, at - reach) / hop));
     const hi = Math.min(db.length - 1, Math.floor((at + reach) / hop));

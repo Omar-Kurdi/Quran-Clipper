@@ -25,7 +25,7 @@ export declare function mergedSilences(silences: [number, number][] | undefined)
 interface Levels { db: Float32Array; silences: [number, number][]; hop?: number }
 export declare function joinCut(input: Levels & { after: number; nextStart: number }): Join;
 export declare function qfDrift(joins: CheckedJoin[], qfStarts: Map<number, number>): Map<number, number>;
-export declare function manualCut(input: Levels & { at: number; after?: number }): Join;
+export declare function manualCut(input: Levels & { at: number; after?: number; exact?: boolean }): Join;
 export declare function afterOpening(input: Levels & { openingStart?: number; openingEnd: number; firstStart: number }): Join;
 export declare function qfAgrees(join: number | { at: number; from?: number; until?: number }, before: Partial<AyahTiming> | undefined, after: Partial<AyahTiming> | undefined): boolean;
 export declare const MIN_AGREEMENT: number;
