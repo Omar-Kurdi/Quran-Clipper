@@ -45,10 +45,11 @@ export function closedInPublicMode(pathname: string): boolean {
 
 /**
  * Pages anyone may read whatever `STUDIO_TOKEN` says: the front page, the
- * privacy policy and the terms, and the front page's demo media. They hold
- * nothing of anyone's, and Google's OAuth consent screen links to the policy
- * and terms for anyone to open.
+ * privacy policy, the terms, the credits, and the front page's demo media.
+ * They hold nothing of anyone's; Google's OAuth consent screen links to the
+ * policy and terms for anyone to open, and the credits are owed to anyone who
+ * reads the studio's fonts and data.
  */
 export function publicPage(pathname: string): boolean {
-  return ['/', '/privacy', '/terms'].includes(pathname) || pathname.startsWith('/landing/');
+  return ['/', '/privacy', '/terms', '/credits'].includes(pathname) || pathname.startsWith('/landing/');
 }

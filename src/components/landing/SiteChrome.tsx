@@ -49,6 +49,7 @@ export function SiteFooter({ copy }: { copy: LandingCopy }) {
       <nav>
         <Link href="/privacy">{copy.footer.privacy}</Link>
         <Link href="/terms">{copy.footer.terms}</Link>
+        <Link href="/credits">{copy.footer.credits}</Link>
         <a href={YOUTUBE} rel="noopener">{copy.footer.youtube}</a>
         <a href={SOURCE} rel="noopener">{copy.footer.source}</a>
       </nav>

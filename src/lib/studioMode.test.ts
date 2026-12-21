@@ -42,12 +42,12 @@ describe('closedInPublicMode', () => {
 });
 
 describe('publicPage', () => {
-  it('opens the front page, the policy, the terms and the demo media to anyone', () => {
-    for (const path of ['/', '/privacy', '/terms', '/landing/en/style.mp4']) expect(publicPage(path)).toBe(true);
+  it('opens the front page, the policy, the terms, the credits and the demo media to anyone', () => {
+    for (const path of ['/', '/privacy', '/terms', '/credits', '/landing/en/style.mp4']) expect(publicPage(path)).toBe(true);
   });
 
   it('keeps the studio and its data behind the token', () => {
-    for (const path of ['/video-creator', '/api/projects', '/privacy/x', '/landingx', '/terms.json']) {
+    for (const path of ['/video-creator', '/api/projects', '/privacy/x', '/landingx', '/terms.json', '/credits/x']) {
       expect(publicPage(path)).toBe(false);
     }
   });

@@ -3,7 +3,7 @@
 import React from 'react';
 import { useLocale } from '@/components/LocaleProvider';
 import { LANDING_COPY } from './landingCopy';
-import { PRIVACY, TERMS } from './legalCopy';
+import { CREDITS, PRIVACY, TERMS } from './legalCopy';
 import { SiteFooter, SiteHeader } from './SiteChrome';
 import './landing.css';
 
@@ -11,14 +11,14 @@ import './landing.css';
 const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim();
 const ISSUES = 'https://github.com/Omar-Kurdi/Quran-Clipper/issues';
 
-/** The privacy policy or the terms, in the reader's language. */
-export function LegalPage({ document: which }: { document: 'privacy' | 'terms' }) {
+/** The privacy policy, the terms or the credits, in the reader's language. */
+export function LegalPage({ document: which }: { document: 'privacy' | 'terms' | 'credits' }) {
   const { locale } = useLocale();
   const copy = LANDING_COPY[locale];
   const contact = CONTACT_EMAIL
     ? `[${CONTACT_EMAIL}](mailto:${CONTACT_EMAIL})`
     : locale === 'ar' ? `[صفحة المشروع على GitHub](${ISSUES})` : `[the project’s page on GitHub](${ISSUES})`;
-  const doc = (which === 'privacy' ? PRIVACY : TERMS)[locale];
+  const doc = { privacy: PRIVACY, terms: TERMS, credits: CREDITS }[which][locale];
   return (
     <div className="legal">
       <SiteHeader copy={copy} />
