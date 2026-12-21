@@ -8,6 +8,10 @@
  *
  * No run is longer than a Short can be. An ayah longer than that on its own
  * is a run of its own; the platforms' readout says where it will not fit.
+ *
+ * A recording of several surahs -- a night prayer's -- is suggested surah by
+ * surah: no clip runs from one into the next, and each surah goes by its own
+ * sections.
  */
 
 import type { VerseData } from './quranData';
@@ -19,6 +23,8 @@ export const SUGGESTION_TARGETS = [30, 60, 90, 180] as const;
 export const MAX_SUGGESTION_SEC = 180;
 
 export interface Suggestion {
+  /** The surah its ayahs are from: a clip never runs from one surah into the next. */
+  surah: number;
   /** The first and last ayah, as keys. */
   from: string;
   to: string;
@@ -40,6 +46,11 @@ export type SectionKind = 'topic' | 'ruku';
 export interface SurahSection {
   first: number;
   title?: string;
+}
+/** A surah's sections, and what they are. */
+export interface SurahSections {
+  kind: SectionKind;
+  list: readonly SurahSection[];
 }
 
 /**
@@ -121,7 +132,12 @@ function sectionRuns(ayahs: Ayah[], starts: readonly number[]): { number: number
  * The map's ayahs grouped into suggested clips about `target` seconds long,
  * never past `MAX_SUGGESTION_SEC` unless one ayah alone is.
  *
- * Given the surah's sections -- its topic groups, or its rukus -- a clip is a
+ * Each surah heard is suggested on its own, in the order heard, so no clip
+ * runs from one surah into the next. `sections` is the one surah's sections,
+ * or, for a recording of several, each surah's by its number; a surah without
+ * any goes by length.
+ *
+ * Given a surah's sections -- its topic groups, or its rukus -- a clip is a
  * whole section where one fits, so it holds a passage whole in its meaning
  * rather than whatever ayahs come to the length; one too long is split into
  * parts at ayahs that do not carry on from the one before, and sections
@@ -129,7 +145,7 @@ function sectionRuns(ayahs: Ayah[], starts: readonly number[]): { number: number
  * long as asked.
  */
 export function suggestClips(
-  map: VerseData[], target: number, duration: number, sections?: { kind: SectionKind; list: readonly SurahSection[] },
+  map: VerseData[], target: number, duration: number, sections?: SurahSections | Readonly<Record<number, SurahSections>>,
 ): Suggestion[] {
   const ayahs: Ayah[] = ayahList(map).map(ayah => ({
     ...ayah,
@@ -137,11 +153,34 @@ export function suggestClips(
     end: map[ayah.last].endTime,
     opens: map[ayah.first].textUthmani || '',
   }));
+  const runs = surahRuns(ayahs);
+  const sectionsOf = (surah: number): SurahSections | undefined =>
+    !sections ? undefined : 'list' in sections ? (runs.length === 1 ? sections as SurahSections : undefined) : (sections as Readonly<Record<number, SurahSections>>)[surah];
+  return runs.flatMap(run => suggestInSurah(map, run, target, duration, sectionsOf(run.surah)));
+}
+
+const surahOf = (ayah: Ayah) => Number(ayah.key.split(':')[0]);
+
+/** The ayahs as runs of one surah each, in the order heard: a surah heard twice, apart, is two runs. */
+function surahRuns(ayahs: Ayah[]): { surah: number; ayahs: Ayah[] }[] {
+  const runs: { surah: number; ayahs: Ayah[] }[] = [];
+  for (const ayah of ayahs) {
+    const last = runs[runs.length - 1];
+    if (last && last.surah === surahOf(ayah)) last.ayahs.push(ayah);
+    else runs.push({ surah: surahOf(ayah), ayahs: [ayah] });
+  }
+  return runs;
+}
+
+/** `suggestClips` for the ayahs of one surah, heard together. */
+function suggestInSurah(
+  map: VerseData[], { surah, ayahs }: { surah: number; ayahs: Ayah[] }, target: number, duration: number, sections?: SurahSections,
+): Suggestion[] {
   if (!ayahs.length) return [];
   const limit = Math.min(MAX_SUGGESTION_SEC, Math.max(target * 1.5, target + 10));
   const made = (from: number, to: number, section?: Suggestion['section']): Suggestion[] => {
     const window = ayahWindow(map, ayahs[from].first, ayahs[to].last, duration);
-    return window ? [{ from: ayahs[from].key, to: ayahs[to].key, ...window, ...(section && { section }) }] : [];
+    return window ? [{ surah, from: ayahs[from].key, to: ayahs[to].key, ...window, ...(section && { section }) }] : [];
   };
   if (!sections?.list.length) return runsOf(ayahs, 0, ayahs.length - 1, target, limit).flatMap(([from, to]) => made(from, to));
 

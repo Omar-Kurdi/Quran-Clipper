@@ -412,3 +412,124 @@ export const TERMS: Record<Locale, LegalDocument> = {
     ],
   },
 };
+
+const QUL = 'https://qul.tarteel.ai/resources';
+
+/**
+ * Who made what the studio is built on, with the credit line and the licence
+ * page each source asks for. Keep it to what this studio serves: the QUL
+ * fonts and data `scripts/qul-import.mjs` installs, the models the sidecar
+ * loads, and the services the privacy policy lists. The QUL credit lines are
+ * the ones its licence pages give (`?tab=licence`), word for word.
+ */
+export const CREDITS: Record<Locale, LegalDocument> = {
+  en: {
+    title: 'Credits',
+    updated: 'Last updated 21 December 2026',
+    intro: [
+      'Quran-Clipper is built on the work of others, freely given. This page names them and the terms their work comes under. Each belongs to its makers, not to this studio.',
+    ],
+    sections: [
+      {
+        heading: 'Quran text, translations and recitations',
+        list: [
+          'The Quran text, the translations, the word-by-word glosses and the recitation timings come from [Quran.com](https://quran.com) and the [Quran Foundation API](https://api-docs.quran.foundation). Each translation belongs to its translator and publisher.',
+          'The built-in recitations are the Quran Foundation’s recordings ([QuranicAudio](https://quranicaudio.com) and verses.quran.com). Each belongs to its reciter and publisher.',
+        ],
+      },
+      {
+        heading: 'Mushaf fonts',
+        paragraphs: [
+          'From Tarteel’s [Quranic Universal Library](https://qul.tarteel.ai) (QUL). Each links to its licence.',
+        ],
+        list: [
+          `QPC V2 Font by King Fahd Glorious Quran Printing Complex. [Licence](${QUL}/font/qpc-v2-font?tab=licence)`,
+          `Digital Khatt V2 Font by Amine Anane and DigitalKhatt contributors, under the SIL Open Font License. [Licence](${QUL}/font/digital-khatt-v2-font?tab=licence)`,
+          `Digital Khatt Indopak font by Amine Anane and DigitalKhatt contributors, under the SIL Open Font License. [Licence](${QUL}/font/digital-khatt-indopak-font?tab=licence)`,
+          `Indopak Nastaleeq font by Ayman Siddiqui and R. Siddiqua, made for [QuranWBW.com](https://quranwbw.com) and Quran.com as Sadaqa-e-Jaria. [Licence](${QUL}/font/indopak-nastaleeq-font?tab=licence)`,
+          `Surah name fonts v4, Quranic Universal Library. [Licence](${QUL}/font/surah-name-fonts-v4?tab=licence)`,
+        ],
+      },
+      {
+        heading: 'Word data',
+        list: [
+          `Word root, Word lemma and Word stem by Kais Dukes, [Quranic Arabic Corpus](https://corpus.quran.com), with corrections by Mustafa Jibaly and QUL. [Licence](${QUL}/morphology/quran-word-roots?tab=licence)`,
+          `Mutashabihat ul Quran, Quranic Universal Library, from [Quran_Mutashabihat_Data](https://github.com/Waqar144/Quran_Mutashabihat_Data). [Licence](${QUL}/mutashabihat/mutashabihat-ul-quran?tab=licence)`,
+        ],
+      },
+      {
+        heading: 'Speech models',
+        paragraphs: [
+          'The models that find a passage in a recording and time its words are Muno459’s [fastconformer-quran](https://huggingface.co/Muno459/fastconformer-quran) and [zipformer_p-quran](https://huggingface.co/Muno459/zipformer_p-quran), under the Quran-Lab No-Profit License. fastconformer-quran is fine-tuned from NVIDIA’s stt_ar_fastconformer_hybrid_large_pcd_v1.0 (CC BY 4.0) and trained in part on Tarteel’s EveryAyah; the zipformers are built on [k2-fsa/icefall](https://github.com/k2-fsa/icefall).',
+        ],
+      },
+      {
+        heading: 'Everything else',
+        list: [
+          'Background videos from [Pexels](https://www.pexels.com), each credited where it is chosen.',
+          'Amiri, IBM Plex, Inter, Cormorant Garamond and Noto Naskh Arabic from [Google Fonts](https://fonts.google.com), under the SIL Open Font License.',
+          `The studio’s own code: [its licence](${LICENSE}).`,
+        ],
+      },
+      {
+        heading: 'Something missing or wrong?',
+        paragraphs: ['If your work is used here and is not credited as you would like: {contact}.'],
+      },
+    ],
+  },
+  ar: {
+    title: 'الشكر والمصادر',
+    updated: 'آخر تحديث ٢١ ديسمبر ٢٠٢٦',
+    governs: 'هذه ترجمة للنص الإنجليزي، وعند الاختلاف يُعتمد النص الإنجليزي.',
+    intro: [
+      'بُني Quran-Clipper على أعمال قدّمها أصحابها بسخاء. تذكرهم هذه الصفحة وتذكر الشروط التي تأتي بها أعمالهم، وكل عمل ملك لأصحابه لا لهذا الاستوديو.',
+    ],
+    sections: [
+      {
+        heading: 'نص القرآن والترجمات والتلاوات',
+        list: [
+          'نص القرآن والترجمات ومعاني الكلمات وتوقيتات التلاوة من [Quran.com](https://quran.com) و[واجهة Quran Foundation البرمجية](https://api-docs.quran.foundation). وكل ترجمة ملك لمترجمها وناشرها.',
+          'التلاوات المدمجة تسجيلات Quran Foundation ‏([QuranicAudio](https://quranicaudio.com) وverses.quran.com)، وكل تلاوة ملك لقارئها وناشرها.',
+        ],
+      },
+      {
+        heading: 'خطوط المصحف',
+        paragraphs: [
+          'من [المكتبة القرآنية الشاملة](https://qul.tarteel.ai) ‏(QUL) التي تنشرها Tarteel، ولكل خط رابط إلى ترخيصه.',
+        ],
+        list: [
+          `QPC V2 Font by King Fahd Glorious Quran Printing Complex — خط مجمع الملك فهد لطباعة المصحف الشريف. [الترخيص](${QUL}/font/qpc-v2-font?tab=licence)`,
+          `Digital Khatt V2 Font by Amine Anane and DigitalKhatt contributors — برخصة SIL Open Font License. [الترخيص](${QUL}/font/digital-khatt-v2-font?tab=licence)`,
+          `Digital Khatt Indopak font by Amine Anane and DigitalKhatt contributors — برخصة SIL Open Font License. [الترخيص](${QUL}/font/digital-khatt-indopak-font?tab=licence)`,
+          `Indopak Nastaleeq font by Ayman Siddiqui and R. Siddiqua — صُنع لموقعي [QuranWBW.com](https://quranwbw.com) وQuran.com صدقةً جارية. [الترخيص](${QUL}/font/indopak-nastaleeq-font?tab=licence)`,
+          `Surah name fonts v4 — المكتبة القرآنية الشاملة. [الترخيص](${QUL}/font/surah-name-fonts-v4?tab=licence)`,
+        ],
+      },
+      {
+        heading: 'بيانات الكلمات',
+        list: [
+          `الجذور والأصول (اللِّمّات) والسيقان لكايس دوكس، [Quranic Arabic Corpus](https://corpus.quran.com)، بتصحيحات مصطفى جبالي وQUL. [الترخيص](${QUL}/morphology/quran-word-roots?tab=licence)`,
+          `المتشابهات (Mutashabihat ul Quran) من المكتبة القرآنية الشاملة، عن [Quran_Mutashabihat_Data](https://github.com/Waqar144/Quran_Mutashabihat_Data). [الترخيص](${QUL}/mutashabihat/mutashabihat-ul-quran?tab=licence)`,
+        ],
+      },
+      {
+        heading: 'نماذج الكلام',
+        paragraphs: [
+          'النموذجان اللذان يجدان المقطع في التسجيل ويوقّتان كلماته هما [fastconformer-quran](https://huggingface.co/Muno459/fastconformer-quran) و[zipformer_p-quran](https://huggingface.co/Muno459/zipformer_p-quran) من Muno459، برخصة Quran-Lab No-Profit License. والأول مضبوط على نموذج NVIDIA ‏stt_ar_fastconformer_hybrid_large_pcd_v1.0 ‏(CC BY 4.0) ومدرَّب جزئيًا على بيانات EveryAyah من Tarteel، والثاني مبني على [k2-fsa/icefall](https://github.com/k2-fsa/icefall).',
+        ],
+      },
+      {
+        heading: 'وغير ذلك',
+        list: [
+          'مقاطع الخلفية من [Pexels](https://www.pexels.com)، ويُذكر صاحب كل مقطع حين يُختار.',
+          'خطوط Amiri وIBM Plex وInter وCormorant Garamond وNoto Naskh Arabic من [Google Fonts](https://fonts.google.com)، برخصة SIL Open Font License.',
+          `شيفرة الاستوديو نفسه: [ترخيصها](${LICENSE}).`,
+        ],
+      },
+      {
+        heading: 'هل نسينا أحدًا؟',
+        paragraphs: ['إن كان عملك مستعملًا هنا ولم يُذكر كما تحب: {contact}.'],
+      },
+    ],
+  },
+};

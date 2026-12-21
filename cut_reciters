@@ -17,6 +17,8 @@
 #   ./cut_reciters start qfc-159 --share 30 each aligner busy at most 30% of the time
 #   ./cut_reciters start qfc-159 --workers 3  three surahs at a time (1-6)
 #   ./cut_reciters start qfc-159 --threads 4  each aligner may use 4 CPU cores
+#   ./cut_reciters folders DIR [DIR ...]    cut folders of whole-surah recordings, in that order,
+#                                           into DIR/ayahs/SSS (same --share/--workers/--threads)
 #   ./cut_reciters pause                    free the GPU and CPU within seconds; nothing is lost
 #   ./cut_reciters resume                   carry on from where it paused
 #   ./cut_reciters stop                     end it; the surah in hand is cut again next time
@@ -25,6 +27,7 @@
 #
 # Stopped or not, `start` carries on where it left off: a surah already cut is skipped.
 set -euo pipefail
+CALLER_DIR="$PWD"
 cd "$(dirname "$(readlink -f "$0")")"
 
 AUDIO="$(node scripts/qf-reciters.mjs counts | cut -d' ' -f4-)"
@@ -36,7 +39,8 @@ running() { [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; }
 # The aligners this run starts, one per worker, on ports from 8101; stopped when it ends.
 supervise() {
   # PIDS is global: the EXIT trap runs after this function's locals are gone.
-  local list="$1" share="$2" workers="$3" threads="$4" urls=()
+  local share="$1" workers="$2" threads="$3" mode="$4" urls=()
+  shift 4
   PIDS=()
   # The CPU threads left to the phoneme model (on the GPU where there is one) and to torch and numpy.
   export ASR_CPU_THREADS="$threads" OMP_NUM_THREADS="$threads" MKL_NUM_THREADS="$threads" OPENBLAS_NUM_THREADS="$threads"
@@ -49,11 +53,17 @@ supervise() {
     for _ in $(seq 1 120); do curl -sf --max-time 2 "$url/health" | grep -q '"alignReady":true' && break; sleep 2; done
   done
   echo "$(date +%T)  $workers aligner(s) up: ${urls[*]}"
-  node scripts/qf-reciters.mjs cut --reciter "$list" --share "$share" --aligners "$(IFS=,; echo "${urls[*]}")"
+  local aligners; aligners="$(IFS=,; echo "${urls[*]}")"
+  if [[ "$mode" == folders ]]; then
+    node scripts/qf-reciters.mjs cut-folder "$@" --share "$share" --aligners "$aligners"
+  else
+    node scripts/qf-reciters.mjs cut --reciter "$1" --share "$share" --aligners "$aligners"
+  fi
 }
 
 start() {
-  local ids=() share=50 workers=2 threads=2
+  local mode="$1" ids=() share=50 workers=2 threads=2
+  shift
   while (( $# )); do
     case "$1" in
       --share) share="${2:-50}"; shift ;;
@@ -68,8 +78,17 @@ start() {
     exit 1
   fi
   if (( ${#ids[@]} == 0 )); then
-    echo "  name the reciters: ./cut_reciters start qfc-159 (ids from ./cut_reciters status)"
+    [[ "$mode" == folders ]] && echo "  name the folders: ./cut_reciters folders DIR [DIR ...]" ||
+      echo "  name the reciters: ./cut_reciters start qfc-159 (ids from ./cut_reciters status)"
     exit 2
+  fi
+  if [[ "$mode" == folders ]]; then
+    local i full
+    for i in "${!ids[@]}"; do
+      full="$(cd "$CALLER_DIR" && realpath -e -- "${ids[i]}" 2>/dev/null)" && [[ -d "$full" ]] ||
+        { echo "  no such folder: ${ids[i]}"; exit 2; }
+      ids[i]="$full"
+    done
   fi
   (( workers >= 1 && workers <= 6 )) || { echo "  --workers is 1 to 6"; exit 2; }
   (( threads >= 1 && threads <= 16 )) || { echo "  --threads is 1 to 16"; exit 2; }
@@ -81,7 +100,11 @@ start() {
   local list; list="$(IFS=,; echo "${ids[*]}")"
   # nice: the aligners and the cutting make way on the CPU for anything else.
   export -f supervise
-  nohup nice -n 15 bash -c 'supervise "$@"' _ "$list" "$share" "$workers" "$threads" >>"$LOG" 2>&1 &
+  if [[ "$mode" == folders ]]; then
+    nohup nice -n 15 bash -c 'supervise "$@"' _ "$share" "$workers" "$threads" folders "${ids[@]}" >>"$LOG" 2>&1 &
+  else
+    nohup nice -n 15 bash -c 'supervise "$@"' _ "$share" "$workers" "$threads" reciters "$list" >>"$LOG" 2>&1 &
+  fi
   echo "  starting $workers aligner(s) of its own (a minute or two)..."
   for _ in $(seq 1 150); do running && break; sleep 2; done
   if running; then
@@ -95,7 +118,8 @@ start() {
 }
 
 case "${1:-}" in
-  start) shift; start "$@" ;;
+  start) shift; start reciters "$@" ;;
+  folders) shift; start folders "$@" ;;
   pause)
     running || { echo "  not running"; exit 0; }
     touch "$AUDIO/cut.pause"
@@ -122,6 +146,6 @@ case "${1:-}" in
       console.log(process.argv.slice(1).map(Number).filter(n => n >= 1 && n <= all.length).map(n => all[n - 1].id).join(' '));
     " $picks)"
     # shellcheck disable=SC2086
-    start $ids --share "${share:-50}" ;;
-  *) sed -n '14,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    start reciters $ids --share "${share:-50}" ;;
+  *) sed -n '14,28p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

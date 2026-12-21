@@ -66,11 +66,9 @@ export function timelinePassage(
   return { surahNumber: parsed[0][0], start: Math.min(...ayahs), end: Math.max(...ayahs) };
 }
 
-/** The one surah a map's captions are from, or undefined for none or several. */
-export const surahOfMap = (map: { verseKey?: string }[]) => {
-  const surahs = new Set(map.map(verse => Number((verse.verseKey || '').split(':')[0])).filter(Number.isFinite));
-  return surahs.size === 1 ? [...surahs][0] : undefined;
-};
+/** Every surah a map's captions are from, in the order first heard. */
+export const surahsOfMap = (map: { verseKey?: string }[]) =>
+  [...new Set(map.map(verse => Number((verse.verseKey || '').split(':')[0])).filter(surah => Number.isInteger(surah) && surah > 0))];
 
 /**
  * What a project is named by: `timelinePassage`, and where the timeline holds
