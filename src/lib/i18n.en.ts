@@ -562,6 +562,7 @@ export const en = {
     suggestedByRuku: 'Each a whole ruku — the mushaf’s own sections of the surah, a passage whole in its meaning — split into parts where one runs longer than the length chosen. Tick the ones you want.',
     suggestedByTopic: 'Each a whole topic of the surah, named, split into parts where one runs longer than the length chosen, and short ones joined. Tick the ones you want.',
     ruku: (number: number, of: number) => `Ruku ${number} of ${of}`,
+    surahHeading: (number: number, name: string) => `Surah ${number} · ${name}`,
     part: (part: number, parts: number) => `part ${part} of ${parts}`,
     reopened: 'This recording is in Projects already, so it opened with its captions and its clips.',
     matchAgain: 'Match again',

@@ -3,11 +3,12 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Layers, Play, Plus } from 'lucide-react';
 import { Button } from './Button';
-import { useT } from './LocaleProvider';
+import { useLocale, useT } from './LocaleProvider';
 import { LengthReadout } from './LengthReadout';
 import { formatDuration } from './AudioTrimModal';
 import { SUGGESTION_TARGETS, suggestionId, suggestionLabel, type Suggestion } from '@/lib/clipSuggestions';
 import type { Dictionary } from '@/lib/i18n.en';
+import { SURAHS_LIST } from '@/lib/quranData';
 
 interface ClipsPanelProps {
   /** The recording's captions, for choosing a clip by its ayahs. */
@@ -132,7 +133,8 @@ export const ClipEnds: React.FC<{ onNudge: (edge: 'start' | 'end', by: -1 | 1) =
  * Clips the app suggests from the recording's ayah map (`suggestClips`):
  * about as long as chosen, at most a three-minute Short, each to hear and
  * tick -- here or on the timeline, where they are drawn too; *Make N clips*
- * makes every one ticked, each a project of its own.
+ * makes every one ticked, each a project of its own. A recording of several
+ * surahs lists them surah by surah, each under its own heading.
  */
 /** A suggestion's section as said: its topic, or its ruku, and which part where it was split; empty for a section with neither. */
 export function sectionName(t: Dictionary, section: NonNullable<Suggestion['section']>): string {
@@ -140,6 +142,41 @@ export function sectionName(t: Dictionary, section: NonNullable<Suggestion['sect
   const name = section.kind === 'ruku' ? t.clips.ruku(section.number, section.of) : section.title ?? '';
   return [name, part].filter(Boolean).join(' · ');
 }
+
+/** A heading in the suggestions naming the surah the ones under it are from: «Surah 39 · Az-Zumar». */
+const SurahHeading: React.FC<{ surah: number; first: boolean }> = ({ surah, first }) => {
+  const { locale, t } = useLocale();
+  const found = SURAHS_LIST.find(each => each.number === surah);
+  return (
+    <li className={`sticky top-0 z-10 bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-amber-300 ${first ? '' : 'border-t-2 border-t-amber-500/40'}`} dir="auto">
+      {found ? t.clips.surahHeading(surah, locale === 'ar' ? found.nameArabic : found.nameEnglish) : String(surah)}
+    </li>
+  );
+};
+
+/** One suggestion: tick it, hear it, its ayahs and length, and its section where it has one. */
+const SuggestionRow: React.FC<{
+  each: Suggestion; ticked: boolean; inClip: boolean; onToggle: (id: string) => void; onPreview: (start: number) => void;
+}> = ({ each, ticked, inClip, onToggle, onPreview }) => {
+  const t = useT();
+  const id = suggestionId(each);
+  const section = each.section ? sectionName(t, each.section) : '';
+  return (
+    <li className="flex flex-col gap-0.5 px-2.5 py-1.5">
+      <span className="flex items-center gap-2">
+        <input type="checkbox" checked={ticked} onChange={() => onToggle(id)} aria-label={id} className="w-3.5 h-3.5 accent-amber-500" />
+        <button type="button" onClick={() => onPreview(each.start)} title={t.clips.preview}
+          className="p-1 rounded text-slate-300 hover:text-amber-300"><Play className="w-3.5 h-3.5" /></button>
+        <span className="font-mono text-xs text-gold" dir="ltr">{suggestionLabel(each)}</span>
+        <span className="font-mono text-[11px] text-slate-400" dir="ltr">{formatDuration(each.end - each.start)}</span>
+        {inClip && <span className="ms-auto text-[10px] text-emerald-300">{t.clips.inAClip}</span>}
+      </span>
+      {section && (
+        <span className="ps-12 text-[11px] leading-snug text-slate-300 line-clamp-2" dir="auto" title={section}>{section}</span>
+      )}
+    </li>
+  );
+};
 
 export const SuggestedClips: React.FC<{
   suggestions: Suggestion[];
@@ -153,6 +190,8 @@ export const SuggestedClips: React.FC<{
 }> = ({ suggestions, target, onTarget, ticked, onToggle, clipped, onPreview, onMake }) => {
   const t = useT();
   if (suggestions.length === 0) return null;
+  // Headings only where there is more than one surah to tell apart.
+  const bySurah = suggestions.some(each => each.surah !== suggestions[0].surah);
   const chosen = suggestions.filter(each => ticked.has(suggestionId(each)));
   return (
     <section aria-label={t.clips.suggested} className="rounded-xl border border-slate-800 bg-slate-950/70 p-4 flex flex-col gap-2">
@@ -167,27 +206,13 @@ export const SuggestedClips: React.FC<{
         </label>
       </div>
       <ul className="flex flex-col divide-y divide-slate-800 rounded-lg border border-slate-800 max-h-72 overflow-y-auto">
-        {suggestions.map(each => {
-          const id = suggestionId(each);
-          const inClip = !!clipped?.has(each.from) || !!clipped?.has(each.to);
-          return (
-            <li key={id} className="flex flex-col gap-0.5 px-2.5 py-1.5">
-              <span className="flex items-center gap-2">
-                <input type="checkbox" checked={ticked.has(id)} onChange={() => onToggle(id)} aria-label={id} className="w-3.5 h-3.5 accent-amber-500" />
-                <button type="button" onClick={() => onPreview(each.start)} title={t.clips.preview}
-                  className="p-1 rounded text-slate-300 hover:text-amber-300"><Play className="w-3.5 h-3.5" /></button>
-                <span className="font-mono text-xs text-gold" dir="ltr">{suggestionLabel(each)}</span>
-                <span className="font-mono text-[11px] text-slate-400" dir="ltr">{formatDuration(each.end - each.start)}</span>
-                {inClip && <span className="ms-auto text-[10px] text-emerald-300">{t.clips.inAClip}</span>}
-              </span>
-              {each.section && sectionName(t, each.section) && (
-                <span className="ps-12 text-[11px] leading-snug text-slate-300 line-clamp-2" dir="auto" title={sectionName(t, each.section)}>
-                  {sectionName(t, each.section)}
-                </span>
-              )}
-            </li>
-          );
-        })}
+        {suggestions.map((each, i) => (
+          <React.Fragment key={suggestionId(each)}>
+            {bySurah && (i === 0 || suggestions[i - 1].surah !== each.surah) && <SurahHeading surah={each.surah} first={i === 0} />}
+            <SuggestionRow each={each} ticked={ticked.has(suggestionId(each))} inClip={!!clipped?.has(each.from) || !!clipped?.has(each.to)}
+              onToggle={onToggle} onPreview={onPreview} />
+          </React.Fragment>
+        ))}
       </ul>
       <div className="flex items-center gap-2">
         <Button variant="primary" disabled={!chosen.length} onClick={() => onMake(chosen)}>

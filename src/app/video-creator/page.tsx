@@ -93,7 +93,7 @@ import { useTransportKeys } from '@/hooks/useTransportKeys';
 import { staysUp, useSaveStatus } from '@/hooks/useSaveStatus';
 import { SaveNotice } from '@/components/SaveNotice';
 import { useVideoExport, type StretchAudio } from '@/hooks/useVideoExport';
-import { buildProjectPayload, formatStoredDuration, namedPassage, projectTitle, surahOfMap, timelinePassage } from '@/lib/projectPayload';
+import { buildProjectPayload, formatStoredDuration, namedPassage, projectTitle, surahsOfMap, timelinePassage } from '@/lib/projectPayload';
 import {
   buildDraft, clearDraft, forgetRecoverableDraft, recoverableDraft, replaceRecoverableDraft, serverRecoverableDraft, subscribeToDraft
 } from '@/lib/draftStore';
@@ -133,7 +133,7 @@ import { exportRangeFor } from '@/lib/exportRange';
 import { usePlayableUpload } from '@/hooks/usePlayableUpload';
 import { useRecordingPauses } from '@/hooks/useRecordingPauses';
 import { cutFromSavedRecording } from '@/lib/recordingCut';
-import { suggestClips, suggestionId, suggestionLabel, type SectionKind, type SurahSection } from '@/lib/clipSuggestions';
+import { suggestClips, suggestionId, suggestionLabel, type SurahSection, type SurahSections } from '@/lib/clipSuggestions';
 import { useAyahMap } from '@/hooks/useAyahMap';
 import { matchAfterCut } from '@/lib/matchAfterCut';
 import { clipFromMap, coverage, matchesInParts, nudgedStretch, seedFromClips, writeClipToMap } from '@/lib/ayahMap';
@@ -3857,24 +3857,27 @@ export default function VideoCreatorPage() {
     void makeClips(stretches);
   };
   /** Clips suggested from an open recording's captions (`suggestClips`); none for a clip or anything else. */
-  /** The surah the open recording's map holds, for its sections; none for a clip or a map of several. */
-  const mapSurah = customAudioFile && !isClipProject ? surahOfMap(verses) : undefined;
-  /** That surah's sections (`/api/quran/sections`) -- its topic groups, or its rukus -- once asked; suggestions go by them. */
-  const [surahSections, setSurahSections] = useState<{ surah: number; kind: SectionKind; list: SurahSection[] } | null>(null);
+  /** The surahs the open recording's map holds, for their sections, as `2,3`; none for a clip. */
+  const mapSurahs = customAudioFile && !isClipProject ? surahsOfMap(verses).join(',') : '';
+  /** Each surah's sections (`/api/quran/sections`) -- its topic groups, or its rukus -- once asked; suggestions go by them. */
+  const [surahSections, setSurahSections] = useState<Record<number, SurahSections>>({});
+  // Each surah asked once: its sections do not change, and are kept under its number whenever they arrive.
+  const askedSections = useRef(new Set<number>());
   useEffect(() => {
-    if (!mapSurah || surahSections?.surah === mapSurah) return;
-    let stale = false;
-    fetch(`/api/quran/sections?surah=${mapSurah}`)
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        if (stale) return;
-        const list: SurahSection[] = Array.isArray(data?.sections) ? data.sections : [];
-        setSurahSections({ surah: mapSurah, kind: data?.kind === 'topic' ? 'topic' : 'ruku', list });
-      })
-      .catch(() => { /* by length, then, as before the sections were known */ });
-    return () => { stale = true; };
-  }, [mapSurah, surahSections?.surah]);
-  const sections = surahSections && surahSections.surah === mapSurah ? surahSections : undefined;
+    for (const surah of mapSurahs.split(',').map(Number)) {
+      if (!(surah > 0) || askedSections.current.has(surah)) continue;
+      askedSections.current.add(surah);
+      fetch(`/api/quran/sections?surah=${surah}`)
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          const list: SurahSection[] = Array.isArray(data?.sections) ? data.sections : [];
+          setSurahSections(prev => ({ ...prev, [surah]: { kind: data?.kind === 'topic' ? 'topic' : 'ruku', list } }));
+        })
+        // By length, then, as before the sections were known; asked again next time the surah is opened.
+        .catch(() => { askedSections.current.delete(surah); });
+    }
+  }, [mapSurahs]);
+  const sections = surahSections;
   const suggestions = useMemo(
     () => (customAudioFile && !isClipProject && verses.length ? suggestClips(verses, suggestTarget, audioDuration, sections) : []),
     [customAudioFile, isClipProject, verses, suggestTarget, audioDuration, sections]

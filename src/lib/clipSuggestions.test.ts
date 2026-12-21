@@ -127,3 +127,44 @@ describe('topicSections', () => {
     expect(topicSections([[1, 5, 'A'], [3, 6, 'B'], [6, 9, 'C']])).toEqual([{ first: 1, title: 'A' }, { first: 6, title: 'C' }]);
   });
 });
+
+describe('suggestClips for a recording of several surahs', () => {
+  /** Ayahs heard in order, each `[key, length]`, a second apart. */
+  const heard = (ayahs: [string, number][]): VerseData[] => {
+    let at = 0;
+    return ayahs.map(([key, length]) => {
+      const caption = verse(key, at, at + length);
+      at += length + 1;
+      return caption;
+    });
+  };
+  const recording = heard([['14:50', 20], ['14:51', 20], ['14:52', 20], ['39:53', 20], ['39:54', 20], ['39:55', 20]]);
+
+  it('never runs a clip from one surah into the next, even where the length asked would', () => {
+    const list = suggestClips(recording, 120, 200);
+    expect(list.map(s => [s.surah, s.from, s.to])).toEqual([[14, '14:50', '14:52'], [39, '39:53', '39:55']]);
+  });
+
+  it('goes by each surah\'s own sections, and by length for a surah without any', () => {
+    // At 30 s, too short for the two topics of 14 to be joined.
+    const list = suggestClips(recording, 30, 200, {
+      14: { kind: 'topic', list: [{ first: 1, title: 'Ibrahim' }, { first: 52, title: 'A message' }] },
+      39: { kind: 'ruku', list: [] },
+    });
+    expect(list.filter(s => s.surah === 14).map(s => [s.from, s.to, s.section?.title])).toEqual([
+      ['14:50', '14:51', 'Ibrahim'], ['14:52', '14:52', 'A message'],
+    ]);
+    const of39 = list.filter(s => s.surah === 39);
+    expect(of39.map(s => s.from)[0]).toBe('39:53');
+    expect(of39.every(s => !s.section && s.from.startsWith('39:') && s.to.startsWith('39:'))).toBe(true);
+  });
+
+  it('does not give one surah\'s sections to another', () => {
+    const list = suggestClips(recording, 120, 200, rukus([50, 53]));
+    expect(list.every(s => !s.section)).toBe(true);
+  });
+
+  it('marks every suggestion of a single surah with it', () => {
+    expect(suggestClips(map([20, 20]), 60, 100).map(s => s.surah)).toEqual([3]);
+  });
+});
