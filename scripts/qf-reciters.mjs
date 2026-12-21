@@ -12,6 +12,8 @@
  *   node scripts/qf-reciters.mjs synced                                       when that last happened, as one line
  *   node scripts/qf-reciters.mjs cut --reciter qfc-159 [--share 50] [--aligners url,url]  cut chapter reciters ahead of time (./cut_reciters runs it)
  *   node scripts/qf-reciters.mjs cut-status                                   how far that has got, for each chapter reciter
+ *   node scripts/qf-reciters.mjs cut-file <recording> --surah N [--out DIR] [--cut AYAH=SECONDS]  cut one whole-surah recording from anywhere
+ *   node scripts/qf-reciters.mjs cut-folder <dir> [<dir> ...] [--share 50]      cut a folder of them (./cut_reciters folders runs it)
  *
  * One file per ayah is why these are exact: an ayah starts where its file
  * starts, so no timing has to be measured or trusted to know where it begins
@@ -1543,6 +1545,8 @@ async function syncedCommand() {
 const CUT_PAUSE = path.join(AUDIO, 'cut.pause');
 const CUT_STOP = path.join(AUDIO, 'cut.stop');
 const CUT_PID = path.join(AUDIO, 'cut.pid');
+/** The folders the last `cut-folder` was given, for `cut-status`. */
+const CUT_FOLDERS = path.join(AUDIO, 'cut.folders.json');
 /** How much of the time the aligner is busy cutting: set only by `cut`; the studio's own first loads go at full speed. */
 let alignerShare = 1;
 /** Whether this process is the `cut` run, the only one its pause and stop apply to. */
@@ -1671,6 +1675,10 @@ async function cutStatusCommand() {
     const note = refused.length ? `, ${refused.length} refused (${refused.join(', ')})` : '';
     console.log(`  ${String(i + 1).padStart(2)}) ${reciter.id.padEnd(8)} ${reciter.name.padEnd(24)} ${String(cut).padStart(3)}/114 cut${note}${left ? `, ${left} left` : ''}`);
   });
+  const folders = await readFile(CUT_FOLDERS, 'utf8').then(JSON.parse, () => []);
+  if (folders.length) console.log('  folders (./cut_reciters folders):');
+  const folderLines = await Promise.all(folders.map(folderProgress));
+  for (const line of folderLines) console.log(`      ${line}`);
 }
 
 // -- Commands -------------------------------------------------------------------------------------------------------
@@ -1776,51 +1784,145 @@ async function addCommand(args) {
 }
 
 /**
- * `cut-file <recording.mp3> --surah N [--out DIR]`: a recording of a whole
+ * `cut-file <recording.mp3> --surah N [--out DIR] [--cut AYAH=SECONDS]`: a recording of a whole
  * surah from anywhere -- a reciter the Foundation does not publish -- cut into
  * one file per ayah the same way, with no timings of its to go by, so every
  * join stands on a pause or a second reading. Into DIR, by default `ayahs/SSS`
  * beside the recording. A join nothing stands by is listed as unsure in
  * SSS.json, as for a reciter's surah; only a problem of the whole -- a stretch
  * not read, an ayah with no voice -- leaves SSS.rejected.json saying why.
+ * `--cut AYAH=SECONDS`, as often as needed, is a start someone listened for,
+ * put in as scripts/qf-manual-cuts.json puts one in for a reciter's surah.
  */
 async function cutFileCommand(args) {
   const surah = Number(args[args.indexOf('--surah') + 1]);
   const outAt = args.indexOf('--out');
-  const file = args.find((arg, i) => !arg.startsWith('--') && !['--surah', '--out'].includes(args[i - 1]));
-  if (!file || !(surah >= 1 && surah <= 114)) {
-    console.log('Usage: node scripts/qf-reciters.mjs cut-file <recording.mp3> --surah N [--out DIR]');
+  const file = args.find((arg, i) => !arg.startsWith('--') && !['--surah', '--out', '--cut'].includes(args[i - 1]));
+  const cuts = args.filter((_, i) => args[i - 1] === '--cut').map(cut => /^(\d+)=(\d+(?:\.\d+)?)$/.exec(cut));
+  if (!file || !(surah >= 1 && surah <= 114) || cuts.includes(null)) {
+    console.log('Usage: node scripts/qf-reciters.mjs cut-file <recording.mp3> --surah N [--out DIR] [--cut AYAH=SECONDS ...]');
     process.exitCode = 2;
     return;
   }
   if (!await aligner()) throw new Error(`cutting it into ayahs needs the alignment service: ${alignerNeeded()}`);
   const dir = outAt >= 0 ? path.resolve(args[outAt + 1]) : path.join(path.dirname(path.resolve(file)), 'ayahs', pad(surah));
+  const manual = cuts.length ? Object.fromEntries(cuts.map(([, ayah, seconds]) => [ayah, Number(seconds)])) : null;
+  const { cut, message } = await cutFile(path.resolve(file), surah, dir, manual);
+  console.log(`  surah ${surah}: ${message}`);
+  if (!cut) process.exitCode = 1;
+}
+
+/** One whole-surah recording cut into `dir`, as `cut-file` does: whether it was, and what to say. */
+async function cutFile(file, surah, dir, manual = null) {
   await mkdir(dir, { recursive: true });
   const source = path.join(dir, `${pad(surah)}.source.${process.pid}.mp3`);
   const started = Date.now();
   try {
-    const { bytes, parsed, transcoded, pcm } = await readRecording(path.resolve(file), source, { local: true });
+    const { bytes, parsed, transcoded, pcm } = await readRecording(file, source, { local: true });
     const verses = await patiently(() => chapterText(surah));
     const sourceInfo = { file: path.basename(file), cutAt: new Date().toISOString(), transcoded };
-    const { placed, problems } = await placeOrRefuse(pcm, surah, verses, []);
+    const { placed, problems } = await placeOrRefuse(pcm, surah, verses, [], { manual });
     // As a reciter's surah (`cutInto`): only a problem of the whole refuses it; a join nothing stands by is listed.
     const { fatal, unsure } = placed.joins ? chapterVerdict(placed) : { fatal: problems, unsure: [] };
     if (fatal.length) {
       await writeFile(path.join(dir, `${pad(surah)}.rejected.json`), JSON.stringify({
         surah, source: sourceInfo, problems, joins: placed.joins, windows: placed.windows, openings: placed.openings,
       }, null, 1));
-      console.log(`  surah ${surah}: not cut into ayahs: ${fatal.join('; ')}`);
-      process.exitCode = 1;
-      return;
+      return { cut: false, message: `not cut into ayahs: ${fatal.join('; ')}` };
     }
     const written = await writeAyahs({ dir, surah, bytes, parsed, placed, timings: [], source: sourceInfo });
     const chapter = unsure.length ? { ...written, unsure } : written;
     await writeFile(path.join(dir, `${pad(surah)}.json`), JSON.stringify(chapter));
     await rm(path.join(dir, `${pad(surah)}.rejected.json`), { force: true });
     const doubtful = unsure.length ? `; unsure where ${unsure.map(entry => `${surah}:${entry.ayah}`).join(', ')} start${unsure.length > 1 ? '' : 's'}` : '';
-    console.log(`  surah ${surah}: ${chapter.ayahs.length} ayahs in ${dir} (${Math.round((Date.now() - started) / 60_000)} min)${doubtful}`);
+    return { cut: true, message: `${chapter.ayahs.length} ayahs in ${dir} (${Math.round((Date.now() - started) / 60_000)} min)${doubtful}` };
   } finally {
     await rm(source, { force: true });
+  }
+}
+
+/**
+ * `cut-folder <dir> [<dir> ...] [--share 50] [--aligners url,url]`: every
+ * whole-surah recording in each folder, folder by folder in the order given,
+ * cut as `cut-file` cuts one, into `<dir>/ayahs/SSS`. A recording is surah N
+ * by the number its name starts with (`001.mp3`, `002 - سورة البقرة.mp3`), or
+ * by `<dir>/ayahs/surahs.json`, `{ "path from dir": N }`, where the names do
+ * not say -- a collection numbered by track, or surahs split out of a juz.
+ * Paused, resumed and stopped as `cut` is (./cut_reciters pause | resume |
+ * stop); run again, it skips each surah already cut or refused.
+ */
+async function cutFolderCommand(args) {
+  const valued = new Set(['--share', '--aligners']);
+  const dirs = args.filter((arg, i) => !arg.startsWith('--') && !valued.has(args[i - 1])).map(dir => path.resolve(dir));
+  if (!dirs.length) {
+    console.log('Usage: node scripts/qf-reciters.mjs cut-folder <dir> [<dir> ...] [--share 50] [--aligners url,url]');
+    process.exitCode = 2;
+    return;
+  }
+  const jobs = (await Promise.all(dirs.map(folderRecordings))).flat();
+  const share = Math.min(100, Math.max(5, Number(option(args, '--share')) || 50));
+  alignerShare = share / 100;
+  cutRun = true;
+  const aligners = (option(args, '--aligners') || asr()).split(',').map(url => url.trim()).filter(Boolean);
+  const up = await Promise.all(aligners.map(url => workerAligner.run(url, aligner)));
+  if (!aligners.length || up.includes(false)) {
+    console.error(`  the alignment service is needed: ${aligners.filter((_, i) => !up[i]).join(', ') || alignerNeeded()} not answering`);
+    process.exitCode = 1;
+    return;
+  }
+  const free = [...aligners];
+  await mkdir(AUDIO, { recursive: true });
+  await writeFile(CUT_PID, String(process.pid));
+  await writeFile(CUT_FOLDERS, JSON.stringify(dirs));
+  await rm(CUT_STOP, { force: true });
+  console.log(`${stamp()}  cutting ${jobs.length} recordings in ${dirs.length} folder(s): ${aligners.length} surah(s) at a time, ` +
+    `each aligner busy at most ${share}% of the time, waiting while another program uses the GPU`);
+  try {
+    await inParallel(jobs, job => cutFolderOne(job, free), aligners.length);
+  } finally {
+    await rm(CUT_PID, { force: true });
+  }
+  const stopped = existsSync(CUT_STOP);
+  await rm(CUT_STOP, { force: true });
+  console.log(`${stamp()}  ${stopped ? 'stopped; run it again to carry on' : 'done'}`);
+  const progress = await Promise.all(dirs.map(folderProgress));
+  for (const line of progress) console.log(`  ${line}`);
+}
+
+/** A folder's recordings in surah order, each with the surah it is and where its ayahs go. */
+async function folderRecordings(dir) {
+  const listed = await readFile(path.join(dir, 'ayahs', 'surahs.json'), 'utf8').then(JSON.parse, () => null);
+  const entries = listed
+    ? Object.entries(listed).map(([name, surah]) => ({ file: path.join(dir, name), surah: Number(surah) }))
+    : (await readdir(dir)).filter(name => /\.(mp3|m4a|opus|ogg|wav|flac)$/i.test(name))
+      .map(name => ({ file: path.join(dir, name), surah: Number(/^(\d{1,3})(?!\d)/.exec(name)?.[1]) }));
+  const seen = new Set();
+  return entries.filter(({ surah }) => surah >= 1 && surah <= 114 && !seen.has(surah) && seen.add(surah))
+    .sort((a, b) => a.surah - b.surah)
+    .map(entry => ({ ...entry, dir, out: path.join(dir, 'ayahs', pad(entry.surah)) }));
+}
+
+/** How far a folder has got: surahs cut, refused, and left. */
+async function folderProgress(dir) {
+  const jobs = await folderRecordings(dir);
+  const cut = jobs.filter(job => existsSync(path.join(job.out, `${pad(job.surah)}.json`))).length;
+  const refused = jobs.filter(job => existsSync(path.join(job.out, `${pad(job.surah)}.rejected.json`))).map(job => job.surah);
+  const left = jobs.length - cut - refused.length;
+  return `${path.basename(dir)}: ${cut}/${jobs.length} cut${refused.length ? `, ${refused.length} refused (${refused.join(', ')})` : ''}${left ? `, ${left} left` : ''}`;
+}
+
+/** One recording of `cut-folder`, on whichever aligner is free, unless it is cut, refused, or the run stopped. */
+async function cutFolderOne({ file, surah, dir, out }, free) {
+  if (existsSync(CUT_STOP)) return;
+  if (existsSync(path.join(out, `${pad(surah)}.json`)) || existsSync(path.join(out, `${pad(surah)}.rejected.json`))) return;
+  const url = free.shift();
+  try {
+    const { message } = await workerAligner.run(url, () => cutFile(file, surah, out));
+    console.log(`${stamp()}  ${path.basename(dir)}, surah ${surah}: ${message}`);
+  } catch (err) {
+    if (!(err instanceof CutStopped)) console.log(`${stamp()}  ${path.basename(dir)}, surah ${surah}: ${err.message}`);
+  } finally {
+    free.push(url);
   }
 }
 
@@ -1828,10 +1930,10 @@ loadEnv();
 const [command, ...args] = process.argv.slice(2);
 const commands = {
   download: downloadCommand, status: statusCommand, counts: countsCommand, check: checkCommand, add: addCommand,
-  sync: syncCommand, synced: syncedCommand, cut: cutCommand, 'cut-status': cutStatusCommand, 'cut-file': cutFileCommand,
+  sync: syncCommand, synced: syncedCommand, cut: cutCommand, 'cut-status': cutStatusCommand, 'cut-file': cutFileCommand, 'cut-folder': cutFolderCommand,
 };
 if (!commands[command]) {
-  console.log('Usage: node scripts/qf-reciters.mjs download|status|check|add|sync|synced|cut|cut-status|cut-file [...]');
+  console.log('Usage: node scripts/qf-reciters.mjs download|status|check|add|sync|synced|cut|cut-status|cut-file|cut-folder [...]');
   process.exitCode = 2;
 } else {
   await commands[command](args);
