@@ -38,6 +38,12 @@ export interface ExportHealth {
    * it explains why a two-minute clip took five minutes to render.
    */
   pauses: number;
+  /**
+   * Set when the encoder could not make the file that was asked for and the
+   * canvas was recorded instead: the frame that recording has. Such a file is
+   * smaller than the plan said and looks like any other finished one.
+   */
+  fallback?: { width: number; height: number };
 }
 
 /**

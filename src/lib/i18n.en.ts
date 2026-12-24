@@ -1181,6 +1181,8 @@ export const en = {
       times === 1
         ? 'Paused once while this tab was in the background, then carried on. Nothing was lost \u2014 the wait is why it took longer.'
         : `Paused ${times} times while this tab was in the background, then carried on each time. Nothing was lost \u2014 the waiting is why it took longer.`,
+    fallbackWarning: (size: string) =>
+      `The encoder could not make this video, so it was recorded from the screen instead: a ${size} WebM, not the quality you chose. Export it again, at a lower quality if it keeps happening.`,
     frozenWarning: (seconds: number) =>
       `About ${seconds}s of this recording has a frozen picture. The canvas stopped painting while it recorded — usually because the tab went to the background or the screen slept. Export again and leave this tab visible.`,
     choppyWarning:

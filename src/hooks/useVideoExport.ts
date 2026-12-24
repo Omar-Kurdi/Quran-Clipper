@@ -141,8 +141,10 @@ export function useVideoExport() {
             console.warn('[export] frame-by-frame encoding unavailable, recording in real time instead:', err);
           }
           setContainer('webm');
-          lastOutput.current = canvasRef.current?.captureSize() ?? null;
-          runRealtime(audio, range, targetFps, onComplete);
+          const recorded = canvasRef.current?.captureSize() ?? null;
+          lastOutput.current = recorded;
+          runRealtime(audio, range, targetFps, (blob, renderMs, health) =>
+            onComplete(blob, renderMs, { ...health, fallback: recorded ?? undefined }));
         })();
         return;
       }

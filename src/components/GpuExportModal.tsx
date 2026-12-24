@@ -180,6 +180,7 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
   const [verdict, setVerdict] = useState<ExportVerdict>('clean');
   const [starvedSeconds, setStarvedSeconds] = useState<number>(0);
   const [pauses, setPauses] = useState<number>(0);
+  const [fallback, setFallback] = useState<ExportHealth['fallback']>();
   const [downloadFileName, setDownloadFileName] = useState<string>('QuranClipper.webm');
   // A YouTube upload set up on the result screen and not yet sent, or still
   // going, and whether the person has been asked about closing over it.
@@ -384,6 +385,7 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
       setVerdict(exportVerdict(health, selectedFps));
       setStarvedSeconds(health.starvedSeconds);
       setPauses(health.pauses);
+      setFallback(health.fallback);
       // Was hardcoded to 45 seconds, so every saved record claimed the same
       // length regardless of what was rendered.
       onSaveExportRecord({ fileName, fileSizeBytes: blob.size, durationSec: exportSeconds, renderMs });
@@ -698,6 +700,7 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
             verdict={verdict}
             starvedSeconds={starvedSeconds}
             pauses={pauses}
+            fallback={fallback}
             renderCheck={renderCheck}
             publish={publish}
             translationIds={translationIds}

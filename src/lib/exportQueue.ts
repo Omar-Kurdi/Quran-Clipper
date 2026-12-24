@@ -15,6 +15,7 @@
  */
 
 import type { QualityTier } from './exportPresets';
+import type { ExportHealth } from './exportHealth';
 import type { PublishMetadata } from './publishMetadata';
 
 export type JobStatus = 'queued' | 'rendering' | 'done' | 'failed' | 'cancelled';
@@ -41,8 +42,13 @@ export interface ExportJob {
    * Set once done: the file, ready to download or upload, and its caption --
    * built while its clip was still open, so each clip is posted under its own
    * ayahs rather than whichever is open when the queue ends.
+   * `fallback` when it is a recording made because the encoder failed.
    */
-  result?: { url: string; fileName: string; bytes: number; blob: Blob; caption?: () => Promise<PublishMetadata> };
+  result?: {
+    url: string; fileName: string; bytes: number; blob: Blob;
+    caption?: () => Promise<PublishMetadata>;
+    fallback?: ExportHealth['fallback'];
+  };
 }
 
 let counter = 0;

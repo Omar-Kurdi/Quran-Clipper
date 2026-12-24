@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, CheckCircle, Download, ListOrdered, Loader2, Upload, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle, Download, ListOrdered, Loader2, Upload, X } from 'lucide-react';
 import { formatBytes } from '@/lib/exportPresets';
 import type { ExportJob } from '@/lib/exportQueue';
 import type { PublishMetadata } from '@/lib/publishMetadata';
 import { youtubeClientId } from '@/lib/youtubeUpload';
+import { FallbackNote } from './FallbackNote';
 import { useT } from './LocaleProvider';
 import { YouTubeUpload, type UnsentUpload } from './YouTubeUpload';
 import { TikTokUpload, useTikTokOffered } from './TikTokUpload';
@@ -163,6 +164,7 @@ function JobRow({
         {job.status === 'done' && job.result && <DownloadLink result={job.result} />}
         {job.status === 'cancelled' && <span className="text-slate-400">{t.exportQueue.cancelled}</span>}
       </div>
+      <FallbackNote fallback={job.result?.fallback} />
       {uploadable?.caption && <JobUpload jobId={job.id} blob={uploadable.blob} caption={uploadable.caption} panel={youtube} onUnsent={onUnsent} />}
       {sendable?.caption && (
         <JobUpload jobId={`${job.id}:tiktok`} blob={sendable.blob} caption={sendable.caption} panel={toTikTok} onUnsent={onUnsent} platform="tiktok" />
@@ -272,6 +274,7 @@ function DownloadLink({ result }: { result: NonNullable<ExportJob['result']> }) 
 
 function JobIcon({ job }: { job: ExportJob }) {
   if (job.status === 'rendering') return <Loader2 className="w-3.5 h-3.5 shrink-0 text-amber-400 animate-spin" />;
+  if (job.result?.fallback) return <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-400" />;
   if (job.status === 'done') return <CheckCircle className="w-3.5 h-3.5 shrink-0 text-emerald-400" />;
   return <span className="w-3.5 h-3.5 shrink-0 rounded-full border border-slate-600" />;
 }

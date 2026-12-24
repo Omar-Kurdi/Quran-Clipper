@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { AlertTriangle, CheckCircle, Download, Film, Loader2 } from 'lucide-react';
-import type { ExportVerdict } from '@/lib/exportHealth';
+import type { ExportHealth, ExportVerdict } from '@/lib/exportHealth';
 import type { PublishInput, PublishMetadata } from '@/lib/publishMetadata';
 import type { RenderCheckInput } from '@/lib/renderCheckRunner';
 import { formatBytes } from '@/lib/exportPresets';
@@ -11,6 +11,7 @@ import { PublishCaption } from './PublishCaption';
 import { PostPanel } from './PostPanel';
 import type { UnsentUpload } from './YouTubeUpload';
 import { StudioVideo } from './StudioVideo';
+import { FallbackNote } from './FallbackNote';
 import { useT } from './LocaleProvider';
 
 export interface ExportResultProps {
@@ -22,6 +23,7 @@ export interface ExportResultProps {
   verdict: ExportVerdict;
   starvedSeconds: number;
   pauses: number;
+  fallback: ExportHealth['fallback'];
   renderCheck: RenderCheckInput;
   publish: Omit<PublishInput, 'includeVerseText' | 'translationNames'>;
   translationIds: string[];
@@ -38,11 +40,11 @@ export interface ExportResultProps {
 }
 
 /** What the render produced, and whether it is watchable, in one compact row. */
-const ResultHeader: React.FC<Pick<ExportResultProps, 'blob' | 'blobUrl' | 'fileName' | 'renderedMs' | 'gpuName' | 'verdict'>> = ({
-  blob, blobUrl, fileName, renderedMs, gpuName, verdict
+const ResultHeader: React.FC<Pick<ExportResultProps, 'blob' | 'blobUrl' | 'fileName' | 'renderedMs' | 'gpuName' | 'verdict' | 'fallback'>> = ({
+  blob, blobUrl, fileName, renderedMs, gpuName, verdict, fallback
 }) => {
   const t = useT();
-  const clean = verdict === 'clean';
+  const clean = verdict === 'clean' && !fallback;
   return (
     <div className="flex gap-3 items-center">
       {/* `preload="none"`: this mounts while the encoder's buffers and the
@@ -128,6 +130,7 @@ export const ExportResult: React.FC<ExportResultProps> = props => {
   return (
     <div className="flex flex-col gap-3 py-1 text-start animate-fade-in">
       <ResultHeader {...props} />
+      <FallbackNote fallback={props.fallback} />
       <HealthNotes {...props} />
       <RenderCheckPanel key={props.blobUrl} url={props.blobUrl} blob={props.blob} input={props.renderCheck} />
       <PublishCaption

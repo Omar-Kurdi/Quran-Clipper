@@ -48,7 +48,7 @@ function startJob(job: ExportJob, latest: React.RefObject<QueueDeps>, setJobs: S
   const { exportSeconds, onStartExport } = latest.current;
   setJobs(current => updateJob(current, job.id, { status: 'rendering', progress: 0 }));
   const plan = planExport({ presetId: job.presetId, tier: job.tier, fps: job.fps, seconds: exportSeconds });
-  onStartExport(plan, (blob, renderMs) => {
+  onStartExport(plan, (blob, renderMs, health) => {
     const { fileNameFor, onSaveExportRecord, captionFor } = latest.current;
     const fileName = withClip(withAspect(fileNameFor(blob), job.aspectRatio), job.clipNumber);
     onSaveExportRecord({ fileName, fileSizeBytes: blob.size, durationSec: exportSeconds, renderMs });
@@ -56,7 +56,10 @@ function startJob(job: ExportJob, latest: React.RefObject<QueueDeps>, setJobs: S
     // Started now, not when someone asks: the next job opens the next clip.
     const meta = captionFor?.();
     meta?.catch(() => undefined);
-    const result = { url: URL.createObjectURL(blob), fileName, bytes: blob.size, blob, caption: meta ? () => meta : undefined };
+    const result = {
+      url: URL.createObjectURL(blob), fileName, bytes: blob.size, blob,
+      caption: meta ? () => meta : undefined, fallback: health.fallback
+    };
     setJobs(current => updateJob(current, job.id, { status: 'done', progress: 100, result }));
   });
 }

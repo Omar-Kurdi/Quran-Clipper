@@ -11,7 +11,7 @@ import {
 import { blurPath } from '@/lib/glBlur';
 import { ExportHealth, accumulateStarvation, emptyHealth } from '@/lib/exportHealth';
 import { encodeOffline, canEncodeOffline, OFFLINE_BITRATE, type OfflineExportResult } from '@/lib/offlineExport';
-import { openBackgroundClip, type BackgroundClip } from '@/lib/videoFrames';
+import { openExportBackground, type BackgroundClip } from '@/lib/sharperBackground';
 import { knownLoopWindow, loadLoopWindow, loopFor, loopPhase } from '@/lib/clipLoop';
 import { backgroundAt, backgroundPlaylist, mediaKind, BackgroundConfig, BackgroundMode, BackgroundSegment } from '@/lib/backgroundTimeline';
 import { captionTranslations, DEFAULT_TRANSLATION_ID } from '@/lib/translations';
@@ -1644,7 +1644,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
           clips.set(url, open);
           return open;
         }
-        const clip = await openBackgroundClip(url);
+        const clip = await openExportBackground(url, output ?? dimensions, config.bgBlur > 0);
         clips.set(url, clip);
         while (clips.size > OPEN_CLIPS) {
           const oldest = clips.keys().next().value as string;
