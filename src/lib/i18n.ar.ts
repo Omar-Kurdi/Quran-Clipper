@@ -1114,6 +1114,8 @@ export const ar: Dictionary = {
     relaidOut: ratio => `يُعاد ترتيبه إلى ${ratio}`,
     tooLong: 'أطول مما تقبله هذه المنصة',
     fpsValue: fps => `${fps} إطارًا/ث`,
+    sizeUpTo: most => `حتى ${most}`,
+    sizeLikely: (likely, most) => `≈ ${likely} (حتى ${most})`,
     videos: count => (count === 1 ? 'فيديو واحد' : `${count} فيديوهات`),
     noDestination: 'اختر إلى أين سيُنشر الفيديو',
     renderVideos: count => (count > 1 ? `صدّر ${count} فيديوهات` : 'صدّر الفيديو'),

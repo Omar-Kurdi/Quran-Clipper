@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { frameLayout, asFrameLayout, blockTop, textFits, splitFits, FRAME_LAYOUTS } from './frameLayout';
+import { frameLayout, layoutFor, watermarkSpot, asFrameLayout, blockTop, textFits, splitFits, FRAME_LAYOUTS } from './frameLayout';
+import { coveredAreas } from './frame';
 
 const FRAMES = [[1080, 1920], [1080, 1080], [1080, 1350], [1920, 1080]];
 
@@ -116,5 +117,48 @@ describe('frameLayout, with nothing to show under the Arabic', () => {
   it('leaves every layout as it is while there is something to show', () => {
     expect(frameLayout('split', 1080, 1920, true)).toEqual(frameLayout('split', 1080, 1920));
     expect(frameLayout('open', 1080, 1920, false)).toEqual(frameLayout('open', 1080, 1920));
+  });
+});
+
+describe('layoutFor, on the 9:16 frame the apps draw over', () => {
+  const [W, H] = [1080, 1920];
+  const feeds = ['shorts', 'tiktok', 'reels', 'facebook'].map(coveredAreas);
+  const header = Math.max(...feeds.map(([top]) => top.height)) / 100 * H;
+  const title = Math.min(...feeds.map(([, bottom]) => bottom.top)) / 100 * H;
+  const buttons = Math.min(...feeds.map(([, , right]) => right.left)) / 100 * W;
+
+  it('keeps the text, badge, waveform and corner tag clear of every feed', () => {
+    for (const id of FRAME_LAYOUTS) {
+      const layout = layoutFor(id, W, H);
+      expect(layout.badgeY, id).toBeGreaterThanOrEqual(header);
+      expect(layout.corner!.top, id).toBeGreaterThanOrEqual(header);
+      expect(layout.corner!.right, id).toBeLessThanOrEqual(buttons + 1);
+      expect(layout.waveY + 20, id).toBeLessThanOrEqual(title);
+      for (const box of [layout.text, layout.translation].filter(b => b !== null)) {
+        expect(box.x + box.width - layout.textInset, id).toBeLessThanOrEqual(buttons + 1);
+        expect(box.x + layout.textInset, id).toBeCloseTo(W - (box.x + box.width - layout.textInset));
+        expect(box.y, id).toBeGreaterThan(layout.badgeY);
+        expect(box.y + box.height, id).toBeLessThanOrEqual(title);
+        expect(layout.waveY - 35, id).toBeGreaterThanOrEqual(box.y + box.height - 2);
+      }
+    }
+  });
+
+  it('keeps the watermark clear in every corner', () => {
+    for (const position of ['top-left', 'top-right', 'bottom-left', 'bottom-right']) {
+      const spot = watermarkSpot(position, W, H);
+      expect(spot.y - 20, position).toBeGreaterThanOrEqual(header);
+      expect(spot.y + 5, position).toBeLessThanOrEqual(title);
+      expect(spot.x, position).toBeGreaterThanOrEqual(60);
+      expect(spot.x, position).toBeLessThanOrEqual(buttons + 1);
+    }
+  });
+
+  it('leaves the other shapes as they were', () => {
+    for (const [width, height] of [[1080, 1080], [1080, 1350], [1920, 1080]]) {
+      expect(layoutFor('split', width, height)).toEqual(frameLayout('split', width, height));
+      expect(watermarkSpot('bottom-right', width, height)).toEqual({ x: width - 40, y: height - 40, align: 'right' });
+      expect(watermarkSpot('top-left', width, height)).toEqual({ x: 40, y: 50, align: 'left' });
+    }
   });
 });

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { ExportHealth } from '@/lib/exportHealth';
 import type { PublishMetadata } from '@/lib/publishMetadata';
 import { planExport, presetById, type ExportPlan, type QualityTier } from '@/lib/exportPresets';
+import { recordExportSize } from '@/lib/exportSizeHistory';
 import {
   addJob, addJobs, cancelAll, moveJob, newJob, nextJob, queueBusy, removeJob, updateJob, withAspect, withClip,
   type ExportJob
@@ -51,6 +52,7 @@ function startJob(job: ExportJob, latest: React.RefObject<QueueDeps>, setJobs: S
     const { fileNameFor, onSaveExportRecord, captionFor } = latest.current;
     const fileName = withClip(withAspect(fileNameFor(blob), job.aspectRatio), job.clipNumber);
     onSaveExportRecord({ fileName, fileSizeBytes: blob.size, durationSec: exportSeconds, renderMs });
+    if (blob.type.includes('mp4')) recordExportSize(plan.tier, plan.estimatedBytes, blob.size);
     // Started now, not when someone asks: the next job opens the next clip.
     const meta = captionFor?.();
     meta?.catch(() => undefined);

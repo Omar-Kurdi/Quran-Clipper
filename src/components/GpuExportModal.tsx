@@ -7,9 +7,10 @@ import { AlertTriangle, X, Loader2, Eye } from 'lucide-react';
 import { realGpuName, describeEncoder } from '@/lib/gpuInfo';
 import {
   QUALITY_TIERS, QualityTier, ExportPlan,
-  planExport, presetById, dimensionsFor, formatBytes, previewPlan
+  planExport, presetById, dimensionsFor, formatBytes, previewPlan, defaultTierFor
 } from '@/lib/exportPresets';
 import { exportRoute } from '@/lib/exportRoute';
+import { expectedBytes, recordExportSize } from '@/lib/exportSizeHistory';
 import { DestinationPicker, Segmented } from './ExportChoices';
 import { Dialog } from './Dialog';
 import { ExportResult } from './ExportResult';
@@ -169,7 +170,7 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
     .map((clip, i) => ({ ...clip, number: i + 1 }))
     .filter(clip => whichClips === 'all' || (whichClips === 'todo' && !exportedClips?.has(clip.id)));
   const allClips = whichClips !== 'open' && batch.length > 0;
-  const [tier, setTier] = useState<QualityTier>('standard');
+  const [tier, setTier] = useState<QualityTier>(() => (fastPath ? defaultTierFor(framePresetId) : 'standard'));
   const [exportedBlobUrl, setExportedBlobUrl] = useState<string | null>(null);
   /** The file itself, for the render check to read back. */
   const [exportedBlob, setExportedBlob] = useState<Blob | null>(null);
@@ -277,7 +278,7 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
       // preview is the frame being offered.
       setDestinations([framePresetId]);
       setSelectedFps(presetById(framePresetId).fps);
-      setTier('standard');
+      setTier(fastPath ? defaultTierFor(framePresetId) : 'standard');
     }
   }
 
@@ -386,6 +387,8 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
       // Was hardcoded to 45 seconds, so every saved record claimed the same
       // length regardless of what was rendered.
       onSaveExportRecord({ fileName, fileSizeBytes: blob.size, durationSec: exportSeconds, renderMs });
+      // What this browser's encoder came to against the ceiling, for the next estimate (the recorder's WebM is another encoder).
+      if (blob.type.includes('mp4')) recordExportSize(plan.tier, plan.estimatedBytes, blob.size);
     });
   };
 
@@ -505,7 +508,7 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
                   {' · '}
                   <span className="text-slate-400">{t.exportModal.fpsValue(selectedFps)}</span>
                   {' · '}
-                  <span className="font-mono text-slate-400" dir="ltr">≈ {formatBytes(plans.reduce((sum, p) => sum + p.estimatedBytes, 0))}</span>
+                  <PlannedSize plans={plans} />
                 </>
               )}
             </p>
@@ -727,6 +730,21 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
       </div>
     </Dialog>
   );
+};
+
+/**
+ * The renders' size: the likely one, from what this browser's exports of the
+ * same tier came to (`exportSizeHistory`), and the most it could be at the
+ * bitrate asked for -- or only that, until there is an export to go by.
+ */
+const PlannedSize: React.FC<{ plans: ExportPlan[] }> = ({ plans }) => {
+  const t = useT();
+  const ceiling = plans.reduce((sum, p) => sum + p.estimatedBytes, 0);
+  const likely = plans.map(p => expectedBytes(p.tier, p.estimatedBytes));
+  const text = likely.every(bytes => bytes !== undefined)
+    ? t.exportModal.sizeLikely(formatBytes(likely.reduce<number>((sum, bytes) => sum + (bytes ?? 0), 0)), formatBytes(ceiling))
+    : t.exportModal.sizeUpTo(formatBytes(ceiling));
+  return <span className="font-mono text-slate-400" dir="auto">{text}</span>;
 };
 
 /**

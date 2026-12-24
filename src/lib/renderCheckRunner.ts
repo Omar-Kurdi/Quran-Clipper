@@ -11,7 +11,7 @@ import { computePeaks, decodeAudioFile } from './audioTrim';
 import { loadWaveform } from './waveform';
 import { loadElement, seekTo } from './videoFrames';
 import { mediaKind, type BackgroundSegment } from './backgroundTimeline';
-import { frameLayout } from './frameLayout';
+import { layoutFor } from './frameLayout';
 import {
   lengthCheck, edgeCheck, backgroundCheck,
   type CheckItem, type BackgroundSample, type Patch
@@ -56,7 +56,7 @@ async function knownDuration(video: HTMLVideoElement): Promise<number> {
  */
 function sampleStrip(video: HTMLVideoElement, canvas: HTMLCanvasElement, layout: string | undefined): Patch {
   const { videoWidth: width, videoHeight: height } = video;
-  const box = frameLayout(layout, width, height).text;
+  const box = layoutFor(layout, width, height).text;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   canvas.width = COLS;
   canvas.height = ROWS;
@@ -68,9 +68,9 @@ function sampleStrip(video: HTMLVideoElement, canvas: HTMLCanvasElement, layout:
 }
 
 /** The height, as a fraction of the frame, of each sampled cell's centre. */
-function rowHeights(layout: string | undefined): number[] {
-  const box = frameLayout(layout, 1, 1).text;
-  return Array.from({ length: ROWS * COLS }, (_, cell) => box.y + ((Math.floor(cell / COLS) + 0.5) / ROWS) * box.height);
+function rowHeights(layout: string | undefined, { videoWidth, videoHeight }: HTMLVideoElement): number[] {
+  const box = layoutFor(layout, videoWidth, videoHeight).text;
+  return Array.from({ length: ROWS * COLS }, (_, cell) => (box.y + ((Math.floor(cell / COLS) + 0.5) / ROWS) * box.height) / videoHeight);
 }
 
 function expectedAt(lane: BackgroundSegment[], time: number): BackgroundSample['expected'] {
@@ -97,7 +97,7 @@ async function checkBackground(video: HTMLVideoElement, duration: number, input:
     }),
     Promise.resolve([])
   );
-  return backgroundCheck(samples, step, rowHeights(input.layout), input.overlayOpacity, duration);
+  return backgroundCheck(samples, step, rowHeights(input.layout, video), input.overlayOpacity, duration);
 }
 
 async function checkAudio(blob: Blob, input: RenderCheckInput): Promise<{ items: CheckItem[]; seconds: number }> {

@@ -16,7 +16,7 @@ import { knownLoopWindow, loadLoopWindow, loopFor, loopPhase } from '@/lib/clipL
 import { backgroundAt, backgroundPlaylist, mediaKind, BackgroundConfig, BackgroundMode, BackgroundSegment } from '@/lib/backgroundTimeline';
 import { captionTranslations, DEFAULT_TRANSLATION_ID } from '@/lib/translations';
 import { shownTafsir, TAFSIR_LABEL } from '@/lib/tafsirName';
-import { frameLayout, blockTop, textFits, splitFits } from '@/lib/frameLayout';
+import { layoutFor, watermarkSpot, blockTop, textFits, splitFits } from '@/lib/frameLayout';
 import { paintSurahBadge, badgeSurah, passageBadgeRange, usableBadgeStyle, DEFAULT_BADGE_OPACITY } from '@/lib/surahBadge';
 import { fillArabicLine } from '@/lib/waqfMarks';
 import {
@@ -196,11 +196,10 @@ export interface VideoCanvasRef {
      *
      * The preview is 1080-class whatever the export is: it is a thumbnail of
      * the frame, and painting 4K sixty times a second to show it in a 340px
-     * column would cost the studio its responsiveness for no picture. Nothing
-     * in `paintFrame` is written in pixels -- every size is scaled by
-     * `height / 1920` -- so the same drawing produces the same frame at any
-     * resolution. `audioStart` is where `audio` begins on the recording's
-     * clock, when it is only the stretch rendered of a long recording.
+     * column would cost the studio its responsiveness for no picture.
+     * `paintFrame` draws in the preview's units through a transform, so the
+     * same drawing produces the same frame, sharper, at any resolution.
+     * `audioStart` is where `audio` begins on the recording's clock, when it is only the stretch rendered of a long recording.
      */
     output?: { width: number; height: number; bitrate: number; audioStart?: number }
   ) => Promise<OfflineExportResult | null>;
@@ -493,6 +492,13 @@ type CardTextLayout = {
   translationSize: number;
   stackHeight: number;
 };
+
+/** Sizes the preview's canvas to the frame, only when it differs: setting a canvas's size clears it. */
+function sizeCanvas(canvas: HTMLCanvasElement, { width, height }: { width: number; height: number }) {
+  if (canvas.width === width && canvas.height === height) return;
+  canvas.width = width;
+  canvas.height = height;
+}
 
 function drawRoundRect(
   ctx: CanvasRenderingContext2D,
@@ -987,12 +993,13 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
     const leading = leadingLayer(captions)?.verse ?? null;
       const { width, height } = dimensions;
 
-      // The offline encoder hands in a detached canvas of its own, so sizing
-      // belongs here rather than to whoever owns the element.
-      if (ctx.canvas.width !== width || ctx.canvas.height !== height) {
-        ctx.canvas.width = width;
-        ctx.canvas.height = height;
-      }
+      // Drawn in the preview's 1080-class units on whatever canvas is handed
+      // in, enlarged to fill it: a 4K export draws its letters at 4K, with the
+      // preview's line breaks. This used to size the canvas itself, which shrank
+      // the encoder's 4K canvas to 1080p and left the encoder to enlarge it.
+      // Shadows and filters ignore the transform, so they take `px`.
+      const px = ctx.canvas.width / width;
+      ctx.setTransform(px, 0, 0, px, 0, 0);
 
       ctx.clearRect(0, 0, width, height);
 
@@ -1041,7 +1048,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
           ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(blurred, 0, 0, width, height);
         } else {
-          if (sigma > 0) ctx.filter = `blur(${sigma}px)`;
+          if (sigma > 0) ctx.filter = `blur(${sigma * px}px)`;
           ctx.drawImage(source, dx, dy, dw, dh);
         }
         ctx.restore();
@@ -1062,7 +1069,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
       }
 
       const goldAccent = config.accentColor || '#b8c7dc';
-      const arrangement = frameLayout(config.layout, width, height, config.showTranslation || config.showTafsir === true);
+      const arrangement = layoutFor(config.layout, width, height, config.showTranslation || config.showTafsir === true);
 
       // 3. Audio waveform
       //
@@ -1121,6 +1128,8 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
           subtitle: config.surahBadgeSubtitleText?.trim() || '',
           watermarkPosition: config.watermarkPosition,
           labelFamily: LABEL_FAMILY,
+          pixelScale: px,
+          corner: arrangement.corner,
           plateOpacity: (config.badgeOpacity ?? DEFAULT_BADGE_OPACITY) / 100,
         });
       }
@@ -1150,8 +1159,8 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
       }
 
       ctx.textAlign = (config.textAlignment as CanvasTextAlign) || 'center';
-      const textX = config.textAlignment === 'right' ? cardX + cardWidth - 40
-        : config.textAlignment === 'left' ? cardX + 40 : width / 2;
+      const textX = config.textAlignment === 'right' ? cardX + cardWidth - arrangement.textInset
+        : config.textAlignment === 'left' ? cardX + arrangement.textInset : width / 2;
 
       for (const layer of captions) {
         // In the script the chosen face is drawn for: an IndoPak face draws IndoPak text.
@@ -1192,7 +1201,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
         ctx.globalAlpha = layer.opacity;
         // A soft-focus change. A browser without the 2D filter (older Safari)
         // ignores it and draws the same change as a fade through.
-        if (layer.blur > 0) ctx.filter = `blur(${layer.blur * height}px)`;
+        if (layer.blur > 0) ctx.filter = `blur(${layer.blur * height * px}px)`;
         // One block per chosen translation, in the order they were chosen. A
         // language whose text has not arrived yet is absent rather than blank,
         // so the card never reserves space for nothing.
@@ -1209,7 +1218,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
           ...(tafsirText ? [{ id: TAFSIR_BLOCK, text: tafsirText, rtl: true, label: TAFSIR_LABEL }] : []),
         ];
         const withTranslation = translationBlocks.length > 0;
-        const maxTextWidth = cardWidth - 80;
+        const maxTextWidth = cardWidth - arrangement.textInset * 2;
         const ayahFontSize = (config.ayahNumberFontSize || 34) * (height / 1920);
         // Ayah numeral, the gap around the divider, and the room under it. The
         // split layout has neither under the Arabic: its numeral sits in the gap
@@ -1306,7 +1315,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
         const layoutKey = [
           arabicText,
           translationBlocks.map(block => `${block.id}:${block.text}`).join('\u0001'),
-          withTranslation, cardWidth, cardHeight, arrangement.id,
+          withTranslation, maxTextWidth, cardHeight, arrangement.id,
           arabicFontId, config.mushafLines, config.fontTranslation, config.arabicFontSize,
           config.translationFontSize, config.ayahNumberFontSize, placement, markerFace.style, markerFace.endGlyph?.glyph,
           typeof document !== 'undefined' ? document.fonts.status : '',
@@ -1367,8 +1376,8 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
         ctx.fillStyle = config.textColor || '#ffffff';
         if (config.textShadow) {
           ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
-          ctx.shadowBlur = 12;
-          ctx.shadowOffsetY = 4;
+          ctx.shadowBlur = 12 * px;
+          ctx.shadowOffsetY = 4 * px;
         }
         // Each drawn word's recited time, when a word effect is on and the
         // drawing lines up with the word list; otherwise the lines are drawn
@@ -1447,7 +1456,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
           const gap = translationBox.y - top;
           ctx.font = `600 ${Math.min(ayahFontSize * 0.75, gap * 0.7)}px '${LABEL_FAMILY}', serif`;
           ctx.textBaseline = 'middle';
-          if (config.textShadow) { ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 8; }
+          if (config.textShadow) { ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 8 * px; }
           ctx.fillText(numeral, width / 2, top + gap / 2);
           ctx.shadowColor = 'transparent';
           ctx.textBaseline = 'top';
@@ -1476,7 +1485,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
           if (translationBox) y = blockTop(translationBox, layout.stackHeight - arabicHeight, cardPadding);
           ctx.fillStyle = config.translationColor || '#e2e8f0';
           ctx.globalAlpha = layer.translationOpacity;
-          if (config.textShadow) { ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 8; }
+          if (config.textShadow) { ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 8 * px; }
           layout.blocks.forEach((block, index) => {
             if (index > 0) {
               // A short rule between two translations, in the gap already
@@ -1528,13 +1537,10 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
         ctx.font = `600 20px 'Inter', sans-serif`;
         ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
         ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
-        ctx.shadowBlur = 6;
-        let wx = width - 40, wy = height - 40;
-        ctx.textAlign = 'right';
-        if (config.watermarkPosition === 'bottom-left') { wx = 40; ctx.textAlign = 'left'; }
-        else if (config.watermarkPosition === 'top-right') { wy = 50; }
-        else if (config.watermarkPosition === 'top-left') { wx = 40; wy = 50; ctx.textAlign = 'left'; }
-        ctx.fillText(config.watermarkText, wx, wy);
+        ctx.shadowBlur = 6 * px;
+        const spot = watermarkSpot(config.watermarkPosition, width, height);
+        ctx.textAlign = spot.align;
+        ctx.fillText(config.watermarkText, spot.x, spot.y);
         ctx.restore();
       }
 
@@ -1553,6 +1559,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
+      sizeCanvas(canvas, dimensions);
 
       const renderStart = performance.now();
       if (audioAnalyser) audioAnalyser.getByteFrequencyData(spectrum);
@@ -1585,7 +1592,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
     return () => cancelAnimationFrame(animationFrameId);
     // Everything the drawing itself depends on now lives inside `paintFrame`,
     // so this loop only needs the things it feeds in.
-  }, [paintFrame, audioAnalyser, sortedVerses, currentTime, isPlaying, playhead, motion, syncBackgroundVideo]);
+  }, [paintFrame, dimensions, audioAnalyser, sortedVerses, currentTime, isPlaying, playhead, motion, syncBackgroundVideo]);
 
   // ---- EXPORT ----
   useImperativeHandle(ref, () => ({

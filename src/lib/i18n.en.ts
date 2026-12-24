@@ -1134,6 +1134,8 @@ export const en = {
     relaidOut: (ratio: string) => `Re-laid out to ${ratio}`,
     tooLong: 'Longer than this platform accepts',
     fpsValue: (fps: number) => `${fps} fps`,
+    sizeUpTo: (most: string) => `up to ${most}`,
+    sizeLikely: (likely: string, most: string) => `≈ ${likely} (up to ${most})`,
     videos: (count: number) => (count === 1 ? '1 video' : `${count} videos`),
     noDestination: 'Pick where the video is going',
     renderVideos: (count: number) => (count > 1 ? `Render ${count} videos` : 'Render video'),

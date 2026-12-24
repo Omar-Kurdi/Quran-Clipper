@@ -30,10 +30,11 @@ export interface FrameArea {
  * (postplanify.com and the figures gathered at upload-post.com / brandeal.ai,
  * checked 2026-10-01), so the outline errs towards covering more. The apps
  * move these between versions: a guide for keeping the ayah clear, not a
- * measurement.
+ * measurement. Shorts' bottom edge is one: read off a phone on 2026-12-24,
+ * where the comment above the channel name starts 423px up.
  */
 const FEED_MARGINS: Record<string, { top: number; bottom: number; left: number; right: number }> = {
-  shorts: { top: 120, bottom: 320, left: 60, right: 180 },
+  shorts: { top: 120, bottom: 430, left: 60, right: 180 },
   tiktok: { top: 150, bottom: 480, left: 60, right: 140 },
   reels: { top: 220, bottom: 420, left: 60, right: 130 },
   facebook: { top: 100, bottom: 300, left: 0, right: 60 }

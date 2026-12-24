@@ -18,6 +18,14 @@ export type QualityTier = 'standard' | 'high' | 'max';
 
 export const QUALITY_TIERS: QualityTier[] = ['standard', 'high', 'max'];
 
+/**
+ * The tier an export opens on. YouTube gives a 4K upload its better encode and
+ * far more bits at every size it serves, so Shorts and YouTube open on 4K;
+ * the others keep 1080p, which is what they play.
+ */
+export const defaultTierFor = (presetId: string): QualityTier =>
+  presetId === 'shorts' || presetId === 'youtube' ? 'max' : 'standard';
+
 export interface ExportPreset {
   id: string;
   /** Which frame shape this platform wants. Selecting a preset switches the studio to it. */
@@ -70,9 +78,16 @@ const RATIOS: Record<ExportPreset['aspectRatio'], [number, number]> = {
 /** H.264 wants even dimensions; an odd one is either refused or silently rounded. */
 const even = (value: number) => Math.max(2, Math.round(value / 2) * 2);
 
+/**
+ * The most pixels a frame gets: 4K's. H.264 stops not far above it, so a 4:5 or
+ * square frame 3840 on its long edge was refused by the encoder, and the render
+ * fell back to recording the 1080-class preview while the plan said 4K.
+ */
+const MAX_PIXELS = 3840 * 2160;
+
 export function dimensionsFor(aspectRatio: ExportPreset['aspectRatio'], tier: QualityTier): { width: number; height: number } {
   const [w, h] = RATIOS[aspectRatio];
-  const long = LONG_EDGE[tier];
+  const long = Math.min(LONG_EDGE[tier], Math.sqrt((MAX_PIXELS * Math.max(w, h)) / Math.min(w, h)));
   return w >= h
     ? { width: even(long), height: even((long * h) / w) }
     : { width: even((long * w) / h), height: even(long) };
@@ -129,12 +144,13 @@ export const MAX_EXPORT_HEAP_BYTES = 1_250_000_000;
  * ceiling, which is how a 4K render of a ninety-second recitation reached
  * about 1.8 GB and had its tab killed outright.
  *
- * The way to raise this is to stop holding the file in the heap at all --
- * stream the muxer's output into Blob parts as it is produced, which trades
- * the index's position at the front of the file for a flat memory profile.
- * Until then the honest number is the file this budget can afford.
+ * The muxer's output now goes into parts as it is produced (`StreamedFile`),
+ * the index still at the front in space kept for it, so the file is held once
+ * while it is made and copied once more into the Blob at the end: two times,
+ * not four. The encoder's queue and the decoded recitation sit on top of that
+ * and are what the budget's headroom is for.
  */
-export const EXPORT_MEMORY_FACTOR = 4;
+export const EXPORT_MEMORY_FACTOR = 2;
 
 /** How large a file that budget allows. */
 export const MAX_EXPORT_BYTES = Math.round(MAX_EXPORT_HEAP_BYTES / EXPORT_MEMORY_FACTOR);
@@ -193,7 +209,11 @@ export interface ExportPlan {
   height: number;
   fps: number;
   bitrate: number;
-  /** What the finished file is expected to weigh, video and audio together. */
+  /**
+   * The most the finished file should weigh, video and audio together, at the
+   * bitrate asked for. An encoder may spend far less on a still or soft
+   * frame, so this is a ceiling, for the memory a render may need; `expectedBytes` is the likely size.
+   */
   estimatedBytes: number;
   /** Set when the requested tier would not fit in memory and this one was used instead. */
   steppedDownFrom?: QualityTier;

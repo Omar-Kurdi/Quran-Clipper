@@ -101,6 +101,10 @@ export interface BadgeInput {
   watermarkPosition: string;
   /** The face for text that is not Quran text. */
   labelFamily: string;
+  /** Canvas pixels to one unit drawn: shadows ignore the canvas's transform. */
+  pixelScale: number;
+  /** Where the corner tag goes instead of its usual margin, when an app covers the corners. */
+  corner: { top: number; left: number; right: number } | null;
   /** 0 to 1: how much of the footage the plate hides. */
   plateOpacity: number;
 }
@@ -215,7 +219,7 @@ function paintPill(ctx: Ctx, input: BadgeInput, scale: number) {
   ctx.stroke();
 
   ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-  ctx.shadowBlur = 6 * scale;
+  ctx.shadowBlur = 6 * scale * input.pixelScale;
   drawStack(ctx, [
     { text: title, font: titleFont, colour: accent },
     ...(subtitle ? [{ text: subtitle, font: subtitleFont, colour: SUBTITLE_INK }] : []),
@@ -258,7 +262,7 @@ function paintCalligraphic(ctx: Ctx, input: BadgeInput, scale: number) {
   ctx.stroke();
 
   ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-  ctx.shadowBlur = 6 * scale;
+  ctx.shadowBlur = 6 * scale * input.pixelScale;
   drawStack(ctx, lines, { centreX: width / 2, top: y, boxHeight: plateHeight, gap });
 }
 
@@ -313,7 +317,7 @@ function paintFrame(ctx: Ctx, input: BadgeInput, scale: number) {
   diamond(ctx, frameX + frameWidth - 30 * scale, midY, 9 * scale);
 
   ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-  ctx.shadowBlur = 6 * scale;
+  ctx.shadowBlur = 6 * scale * input.pixelScale;
   drawStack(ctx, lines, { centreX: width / 2, top: y, boxHeight: frameHeight, gap });
 }
 
@@ -336,8 +340,8 @@ function paintCorner(ctx: Ctx, input: BadgeInput, heightScale: number) {
   const tagWidth = m.width + padX * 2;
   const tagHeight = m.ascent + m.descent + 20 * scale;
   const onRight = input.watermarkPosition === 'top-left';
-  const x = onRight ? width - margin - tagWidth : margin;
-  const y = margin;
+  const x = onRight ? (input.corner?.right ?? width - margin) - tagWidth : input.corner?.left ?? margin;
+  const y = input.corner?.top ?? margin;
 
   ctx.fillStyle = plate(input);
   ctx.strokeStyle = accent;
@@ -347,7 +351,7 @@ function paintCorner(ctx: Ctx, input: BadgeInput, heightScale: number) {
   ctx.stroke();
 
   ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
-  ctx.shadowBlur = 4 * scale;
+  ctx.shadowBlur = 4 * scale * input.pixelScale;
   drawStack(ctx, [{ text: title, font, colour: accent }], { centreX: x + tagWidth / 2, top: y, boxHeight: tagHeight, gap: 0 });
 }
 

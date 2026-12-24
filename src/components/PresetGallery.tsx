@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Check, Palette } from 'lucide-react';
 import { FONTS_ARABIC } from '@/lib/quranData';
 import { STYLE_PRESETS, presetBackground, type StylePreset, type PresetLook } from '@/lib/stylePresets';
-import { frameLayout, type Box } from '@/lib/frameLayout';
+import { feedLayout, type Box } from '@/lib/frameLayout';
 import { useT } from './LocaleProvider';
 
 interface PresetGalleryProps {
@@ -102,7 +102,7 @@ function TranslationBars({ colour }: { colour: string }) {
 /** A 9:16 miniature of the frame, from the preset's own values. */
 function PresetThumb({ preset, large = false }: { preset: StylePreset; large?: boolean }) {
   const { look } = preset;
-  const layout = frameLayout(look.layout, 1, 1);
+  const layout = feedLayout(look.layout, 1, 1);
   const background = presetBackground(look.background);
   const fontClass = FONTS_ARABIC.find(font => font.id === look.fontArabic)?.className ?? '';
   return (

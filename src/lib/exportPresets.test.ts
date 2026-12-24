@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   EXPORT_PRESETS, presetById, presetForAspect, dimensionsFor, bitrateFor,
-  planExport, formatBytes, formatBitrate,
+  planExport, formatBytes, formatBitrate, defaultTierFor,
   MAX_EXPORT_BYTES, MAX_EXPORT_HEAP_BYTES, EXPORT_MEMORY_FACTOR,
   previewPlan, PREVIEW_LONG_SIDE, lengthFits
 } from './exportPresets';
@@ -56,8 +56,8 @@ describe('export presets', () => {
   });
 
   it('steps down a tier rather than spending more memory than it has', () => {
-    // Eighty seconds at 4K60 is ~400 MB of file and four times that to build.
-    const plan = planExport({ presetId: 'tiktok', tier: 'max', fps: 60, seconds: 80 });
+    // 150 seconds at 4K60 is ~750 MB of file and twice that to build.
+    const plan = planExport({ presetId: 'tiktok', tier: 'max', fps: 60, seconds: 150 });
     expect(plan.steppedDownFrom).toBe('max');
     expect(plan.tier).not.toBe('max');
     expect(plan.estimatedBytes).toBeLessThanOrEqual(MAX_EXPORT_BYTES);
@@ -76,13 +76,27 @@ describe('export presets', () => {
   it('budgets the memory a render spends, not the file it produces', () => {
     expect(MAX_EXPORT_BYTES).toBe(Math.round(MAX_EXPORT_HEAP_BYTES / EXPORT_MEMORY_FACTOR));
 
-    // The render that killed a tab: a ninety-second recitation asked for at 4K.
-    // The old ceiling compared the finished file against a budget four times
-    // too generous, so this planned at full 4K and reached about 1.8 GB.
-    const plan = planExport({ presetId: 'tiktok', tier: 'max', fps: 60, seconds: 90 });
+    // A ninety-second recitation at 4K once killed a tab: the ceiling compared
+    // the file against a budget four times too generous. Built in parts now,
+    // a render costs twice its file; three minutes at 4K60 still does not fit.
+    const plan = planExport({ presetId: 'tiktok', tier: 'max', fps: 60, seconds: 180 });
     expect(plan.steppedDownFrom).toBe('max');
     expect(plan.width).toBeLessThan(2160);
     expect(plan.estimatedBytes * EXPORT_MEMORY_FACTOR).toBeLessThanOrEqual(MAX_EXPORT_HEAP_BYTES);
+  });
+
+  it('keeps a Short of the longest length YouTube takes at 4K', () => {
+    // Stepped down to 1440p before, from about two minutes on.
+    const plan = planExport({ presetId: 'shorts', tier: 'max', fps: 30, seconds: 180 });
+    expect(plan.tier).toBe('max');
+    expect(plan.width).toBe(2160);
+    expect(plan.bitrateReduced).toBe(false);
+  });
+
+  it('opens Shorts and YouTube on 4K, the others on 1080p', () => {
+    expect(defaultTierFor('shorts')).toBe('max');
+    expect(defaultTierFor('youtube')).toBe('max');
+    expect(defaultTierFor('reels')).toBe('standard');
   });
 
   it('admits when a clip will not fit however it is planned', () => {
@@ -159,5 +173,18 @@ describe('lengthFits', () => {
     expect(lengthFits(90.5).map(f => f.fits)).toEqual([true, true, false]);
     expect(lengthFits(200).map(f => f.fits)).toEqual([false, true, false]);
     expect(lengthFits(601).map(f => f.fits)).toEqual([false, false, false]);
+  });
+});
+
+describe('dimensionsFor, within what H.264 encodes', () => {
+  it('keeps every frame inside level 5.1, and 4K the largest of its shape', () => {
+    for (const aspect of ['9:16', '16:9', '1:1', '4:5'] as const) {
+      const { width, height } = dimensionsFor(aspect, 'max');
+      expect(Math.ceil(width / 16) * Math.ceil(height / 16), aspect).toBeLessThanOrEqual(36864);
+      expect(width * height, aspect).toBeGreaterThan(dimensionsFor(aspect, 'high').width * dimensionsFor(aspect, 'high').height);
+    }
+    expect(dimensionsFor('9:16', 'max')).toEqual({ width: 2160, height: 3840 });
+    expect(dimensionsFor('16:9', 'max')).toEqual({ width: 3840, height: 2160 });
+    expect(dimensionsFor('1:1', 'max')).toEqual({ width: 2880, height: 2880 });
   });
 });

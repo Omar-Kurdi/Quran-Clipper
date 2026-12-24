@@ -32,6 +32,7 @@
  */
 
 import { spectrumAt, SPECTRUM_BINS } from '@/lib/spectrum';
+import { StreamedFile } from '@/lib/streamedFile';
 
 export interface OfflineCodecs {
   video: string;
@@ -189,6 +190,10 @@ export interface OfflineExportResult {
 /** Keeps the encoder fed without letting an unbounded queue eat memory. */
 const MAX_QUEUED_FRAMES = 12;
 
+/** The same memory at any size: a 4K frame is four 1080p ones. */
+const queuedFramesFor = (width: number, height: number) =>
+  Math.min(MAX_QUEUED_FRAMES, Math.max(3, Math.round((MAX_QUEUED_FRAMES * 1080 * 1920) / (width * height))));
+
 /**
  * Hands control back to the event loop without going through a timer.
  *
@@ -225,6 +230,16 @@ export function audioSamples(range: { start: number; end: number }, audioStart: 
   };
 }
 
+/**
+ * The most chunks a render makes, for the space kept for its index: one video
+ * chunk a frame, and audio chunks of no fewer than 480 samples (AAC's are
+ * 1024, Opus's 960 at 20 ms), with room to spare. Too few and the muxer
+ * throws at the end; too many costs a few bytes each.
+ */
+export function reservedIndex(frames: number, seconds: number, sampleRate: number): { expectedVideoChunks: number; expectedAudioChunks: number } {
+  return { expectedVideoChunks: frames + 16, expectedAudioChunks: Math.ceil((seconds * sampleRate) / 480) + 16 };
+}
+
 export async function encodeOffline(request: OfflineExportRequest): Promise<OfflineExportResult> {
   const { paint, width, height, fps, range, audio, videoBitrate, onProgress, signal, audioStart = 0 } = request;
   const started = performance.now();
@@ -236,16 +251,20 @@ export async function encodeOffline(request: OfflineExportRequest): Promise<Offl
 
   // Imported here rather than at the top so the muxer stays out of the initial
   // page payload -- it is only ever needed once someone actually exports.
-  const { Muxer, ArrayBufferTarget } = await import('mp4-muxer');
+  const { Muxer, StreamTarget } = await import('mp4-muxer');
 
   const channels = Math.min(2, audio.numberOfChannels);
+  // Written out as it is muxed (`StreamedFile`) rather than held whole and
+  // copied twice over, which is what capped long 4K renders.
+  const file = new StreamedFile();
   const muxer = new Muxer({
-    target: new ArrayBufferTarget(),
+    target: new StreamTarget({ onData: (data, position) => file.write(data, position) }),
     video: { codec: 'avc', width, height },
     audio: { codec: codecs.audioIsAac ? 'aac' : 'opus', numberOfChannels: channels, sampleRate: audio.sampleRate },
-    // The whole file is produced before anything is written, so the index can
-    // go at the front where a player expects it rather than after the data.
-    fastStart: 'in-memory',
+    // The index still goes at the front, where a player and an upload expect
+    // it: space for it is kept there, sized by the most chunks this render can
+    // make, and it is written in at the end.
+    fastStart: reservedIndex(totalFrames, clipSeconds, audio.sampleRate),
   });
 
   let encodeError: Error | null = null;
@@ -295,6 +314,7 @@ export async function encodeOffline(request: OfflineExportRequest): Promise<Offl
   const mono = audio.getChannelData(0);
   const spectrum = new Uint8Array(SPECTRUM_BINS);
   const frameDuration = 1e6 / fps;
+  const maxQueued = queuedFramesFor(width, height);
   let framesEncoded = 0;
 
   for (let i = 0; i < totalFrames; i++) {
@@ -318,7 +338,7 @@ export async function encodeOffline(request: OfflineExportRequest): Promise<Offl
     // Yield when the queue is deep, both to bound memory and to let the page
     // stay responsive -- this loop would otherwise hold the thread for the
     // whole export.
-    while (videoEncoder.encodeQueueSize > MAX_QUEUED_FRAMES && !signal?.aborted) {
+    while (videoEncoder.encodeQueueSize > maxQueued && !signal?.aborted) {
       await yieldToEventLoop();
     }
     if (i % Math.max(1, Math.round(fps / 2)) === 0) {
@@ -343,8 +363,7 @@ export async function encodeOffline(request: OfflineExportRequest): Promise<Offl
   if (encodeError) throw encodeError;
 
   muxer.finalize();
-  const target = muxer.target as { buffer: ArrayBuffer };
-  const blob = new Blob([target.buffer], { type: 'video/mp4' });
+  const blob = file.toBlob('video/mp4');
   const elapsedMs = performance.now() - started;
 
   onProgress?.(1, totalFrames, totalFrames);
