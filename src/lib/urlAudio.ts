@@ -96,8 +96,13 @@ export function fetchedName(title: string | null | undefined, url: URL): string 
   return `${clean || url.hostname.replace(/^www\./, '')}.mp3`;
 }
 
+/** YouTube asking this connection to prove it is a person: every video is refused, and yt-dlp's own advice is for its command line. */
+const BOT_CHECK = 'YouTube is asking this connection to confirm it is not a bot, so none of its videos can be fetched for now. '
+  + 'Try again later, or upload the recording if you have it as a file.';
+
 /** The last useful line of yt-dlp's complaint, as the studio shows it. */
 export function ytDlpError(stderr: string): string {
+  if (/confirm you.re not a bot/i.test(stderr)) return BOT_CHECK;
   const lines = stderr.split('\n').map(line => line.trim()).filter(Boolean);
   const error = [...lines].reverse().find(line => line.startsWith('ERROR:')) ?? lines[lines.length - 1] ?? '';
   return error.replace(/^ERROR:\s*/, '').slice(0, 300) || 'The link could not be read.';

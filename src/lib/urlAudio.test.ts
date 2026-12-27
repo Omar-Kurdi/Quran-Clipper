@@ -71,6 +71,11 @@ describe('what yt-dlp said went wrong', () => {
   it('is its last error line', () => {
     expect(ytDlpError('[youtube] abc: Downloading\nERROR: [youtube] abc: Video unavailable\n')).toBe('[youtube] abc: Video unavailable');
   });
+  it('is plain words when YouTube asks for proof of a person, not advice for a command line', () => {
+    const said = ytDlpError('ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.');
+    expect(said).toContain('upload the recording');
+    expect(said).not.toContain('--cookies');
+  });
   it('is something even when it said nothing', () => {
     expect(ytDlpError('')).toBe('The link could not be read.');
   });
