@@ -1,13 +1,15 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useLocale } from '@/components/LocaleProvider';
-import { RECITERS } from '@/lib/quranData';
+import type { PublicReciter } from '@/lib/publicReciters';
+import { GUIDE_SLUGS, localePath } from '@/lib/site';
+import { GUIDES, GUIDE_FRAME } from './guideCopy';
 import { HeroDemo } from './HeroDemo';
 import { LanguageChoice } from './LanguageChoice';
 import { LANDING_COPY, type LandingCopy } from './landingCopy';
 import { SiteFooter, SiteHeader } from './SiteChrome';
+import { StepVideo } from './StepVideo';
 import './landing.css';
 
 const STUDIO = '/video-creator';
@@ -18,7 +20,7 @@ const STUDIO = '/video-creator';
  * account or asks for anything -- bar, on a first visit, which language
  * (`askLanguage`, when no choice is on record yet).
  */
-export function Landing({ askLanguage = false }: { askLanguage?: boolean }) {
+export function Landing({ askLanguage = false, reciters }: { askLanguage?: boolean; reciters: PublicReciter[] }) {
   const { locale } = useLocale();
   const copy = LANDING_COPY[locale];
   return (
@@ -36,8 +38,17 @@ export function Landing({ askLanguage = false }: { askLanguage?: boolean }) {
 
         <Steps copy={copy} locale={locale} />
 
-        <Reciters copy={copy} />
+        <Reciters copy={copy} reciters={reciters} />
         <Facts copy={copy} />
+
+        <section className="lp-guides" aria-labelledby="lp-guides-title">
+          <h2 id="lp-guides-title">{GUIDE_FRAME[locale].heading}</h2>
+          <ul>
+            {GUIDE_SLUGS.map(slug => (
+              <li key={slug}><Link href={localePath(`/guides/${slug}`, locale)}>{GUIDES[locale][slug].title}</Link></li>
+            ))}
+          </ul>
+        </section>
 
         <section className="lp-closing" aria-labelledby="lp-closing-title">
           <h2 id="lp-closing-title">{copy.closing.title}</h2>
@@ -72,37 +83,14 @@ function Steps({ copy, locale }: { copy: LandingCopy; locale: string }) {
   );
 }
 
-/**
- * A recording of the studio doing the step, played while it is on screen and
- * held on its first frame for anyone who asked for less motion.
- */
-function StepVideo({ src }: { src: string }) {
-  const ref = useRef<HTMLVideoElement | null>(null);
-  useEffect(() => {
-    const video = ref.current;
-    if (!video || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const seen = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) video.play().catch(() => {});
-      else video.pause();
-    }, { threshold: 0.4 });
-    seen.observe(video);
-    return () => seen.disconnect();
-  }, []);
-  return (
-    <div className="lp-window">
-      <video ref={ref} src={`${src}.mp4`} poster={`${src}.jpg`} muted loop playsInline preload="none" aria-hidden />
-    </div>
-  );
-}
-
-function Reciters({ copy }: { copy: LandingCopy }) {
+function Reciters({ copy, reciters }: { copy: LandingCopy; reciters: PublicReciter[] }) {
   return (
     <section className="lp-reciters" aria-labelledby="lp-reciters-title">
       <h2 id="lp-reciters-title">{copy.reciters.title}</h2>
       <p className="lp-lede">{copy.reciters.body}</p>
       <ul>
-        {RECITERS.map(r => (
-          <li key={r.id}>
+        {reciters.map(r => (
+          <li key={r.name}>
             <span className="ar" lang="ar" dir="rtl">{r.arabicName}</span>
             <span className="en" lang="en" dir="ltr">{r.name}</span>
           </li>

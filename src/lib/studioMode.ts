@@ -1,3 +1,5 @@
+import { localePath, TRANSLATED_PATHS } from './site';
+
 /**
  * Whether this installation serves one person or the public.
  *
@@ -43,13 +45,19 @@ export function closedInPublicMode(pathname: string): boolean {
   return CLOSED_IN_PUBLIC.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
+const PUBLIC_PATHS = new Set([
+  ...TRANSLATED_PATHS.flatMap(path => [path, localePath(path, 'ar')]),
+  '/privacy', '/terms', '/credits', '/robots.txt', '/sitemap.xml', '/icon.png', '/apple-icon.png',
+]);
+
 /**
  * Pages anyone may read whatever `STUDIO_TOKEN` says: the front page, the
- * privacy policy, the terms, the credits, and the front page's demo media.
+ * reciters, the guides, the privacy policy, the terms, the credits, what search
+ * engines and link previews ask for, and the front page's demo media.
  * They hold nothing of anyone's; Google's OAuth consent screen links to the
  * policy and terms for anyone to open, and the credits are owed to anyone who
  * reads the studio's fonts and data.
  */
 export function publicPage(pathname: string): boolean {
-  return ['/', '/privacy', '/terms', '/credits'].includes(pathname) || pathname.startsWith('/landing/');
+  return PUBLIC_PATHS.has(pathname) || pathname.startsWith('/landing/');
 }

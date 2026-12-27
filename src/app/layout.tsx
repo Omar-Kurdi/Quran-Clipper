@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import './globals.css';
 import { LocaleProvider } from '@/components/LocaleProvider';
-import { LOCALE_COOKIE, dictionaryFor, directionFor, resolveLocale, type Locale } from '@/lib/i18n';
+import { LOCALE_COOKIE, dictionaryFor, directionFor, isLocale, resolveLocale, type Locale } from '@/lib/i18n';
+import { PATH_LOCALE_HEADER, siteUrl } from '@/lib/site';
 
 /**
  * The language for this request.
@@ -12,8 +13,13 @@ import { LOCALE_COOKIE, dictionaryFor, directionFor, resolveLocale, type Locale 
  * identical; the language changes the text of every node, so deciding it on the
  * client would either mismatch hydration or paint English first for everyone
  * who chose Arabic.
+ *
+ * An address that names a language wins over the cookie: `/ar` is Arabic for
+ * everyone, search engines included, which keep no cookies.
  */
 async function currentLocale(): Promise<Locale> {
+  const named = (await headers()).get(PATH_LOCALE_HEADER);
+  if (isLocale(named)) return named;
   const store = await cookies();
   return resolveLocale(store.get(LOCALE_COOKIE)?.value);
 }
@@ -21,6 +27,7 @@ async function currentLocale(): Promise<Locale> {
 export async function generateMetadata(): Promise<Metadata> {
   const t = dictionaryFor(await currentLocale());
   return {
+    metadataBase: new URL(siteUrl()),
     title: t.meta.title,
     description: t.meta.description
   };

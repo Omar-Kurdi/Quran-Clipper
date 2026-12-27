@@ -172,3 +172,15 @@ src/app/api/tiktok/connect/route.ts  SKY-D230  1
 # another, and the draft's status is asked again only after the last answer, so
 # the awaits in those loops are the point, not a missed Promise.all.
 src/components/TikTokUpload.tsx  SKY-Q402  5
+#
+# robots.ts and sitemap.ts are loaded by Next.js by their file names, so
+# nothing in the project imports them or calls their functions.
+src/app/robots.ts  SKY-E003  1
+src/app/robots.ts  SKY-U001  1
+src/app/sitemap.ts  SKY-E003  1
+src/app/sitemap.ts  SKY-U001  1
+#
+# SKY-D226 on the front page's structured data: `studioJsonLd` (src/lib/site.ts)
+# serialises only this project's own text and escapes every `<`, which
+# site.test.ts checks. Nothing a visitor sends reaches it.
+src/components/landing/HomePage.tsx  SKY-D226  1

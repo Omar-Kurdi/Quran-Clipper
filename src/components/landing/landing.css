@@ -66,6 +66,7 @@
   font-size: 0.95rem;
   cursor: pointer;
   padding: 6px 2px;
+  text-decoration: none;
 }
 .lp-lang:hover { color: var(--p-text); }
 .lp-lang:lang(ar) { font-family: 'IBM Plex Sans Arabic', sans-serif; }
@@ -440,6 +441,15 @@
 .lp-facts dt { font-weight: 600; margin-bottom: 6px; }
 .lp-facts dd { margin: 0; color: color-mix(in srgb, var(--p-muted) 45%, var(--p-text)); line-height: 1.65; font-size: 0.96rem; }
 
+/* -- Guides ------------------------------------------------------------------- */
+
+.lp-guides { margin-top: clamp(80px, 10vw, 130px); }
+.lp-guides h2 { font-size: clamp(2rem, 3.6vw, 2.8rem); }
+.lp-guides ul { list-style: none; margin: 18px 0 0; padding: 0; border-top: 1px solid var(--p-edge); }
+.lp-guides li { border-bottom: 1px solid var(--p-edge); }
+.lp-guides a { display: block; padding: 16px 0; color: var(--p-text); text-decoration: none; font-size: 1.05rem; }
+.lp-guides a:hover { color: var(--p-accent-bright); }
+
 /* -- Closing ------------------------------------------------------------------ */
 
 .lp-closing {
@@ -514,3 +524,31 @@
   border-radius: 5px;
   padding: 1px 5px;
 }
+
+/* -- Guides and reciters ---------------------------------------------------------- */
+
+.guide-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; }
+.guide-steps > li { counter-increment: step; margin: 0 0 44px; }
+.guide-steps h2::before { content: counter(step) '. '; color: var(--p-accent); }
+.guide-steps .lp-window { margin-top: 18px; }
+.guide h3 { font-weight: 600; color: var(--p-text); margin: 22px 0 2px; }
+.guide a.lp-cta { color: var(--p-bg); text-decoration: none; }
+.reciter-list { list-style: none !important; padding: 0 !important; margin: 28px 0; border-top: 1px solid var(--p-edge); }
+.reciter-list li { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--p-edge); }
+.reciter-list li span { justify-self: end; }
+.guide .legal-body h1 { margin-bottom: 18px; }
+.guide p:has(> .lp-cta) { margin-top: 28px; }
+.reciter-list li small { grid-column: 1 / -1; color: var(--p-muted); }
+.language-list {
+  list-style: none !important;
+  padding: 0 !important;
+  margin: 20px 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px 20px;
+}
+.language-list li { margin: 0; line-height: 1.45; }
+.language-list span { display: block; color: var(--p-text); }
+:root[dir='rtl'] .language-list span { text-align: right; }
+:root[dir='ltr'] .language-list span { text-align: left; }
+.language-list small { color: var(--p-muted); }

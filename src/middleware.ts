@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { studioMode, closedInPublicMode, publicPage } from '@/lib/studioMode';
 import { STATS_COOKIE, tokenMatches } from '@/lib/exportCounts';
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from '@/lib/i18n';
+import { PATH_LOCALE_HEADER, pathLocale } from '@/lib/site';
 
 /**
  * A shared secret in front of the whole studio, for the day it is not local.
@@ -38,6 +40,23 @@ function exchanged(req: NextRequest, name: string, value: string, path: string):
   return res;
 }
 
+/**
+ * Let the request through, telling the page which language its address names.
+ *
+ * Someone who lands on an Arabic page from a search has chosen no language
+ * yet, so theirs is recorded as Arabic: the studio they open next follows it.
+ */
+function served(req: NextRequest): NextResponse {
+  const locale = pathLocale(req.nextUrl.pathname);
+  const headers = new Headers(req.headers);
+  headers.set(PATH_LOCALE_HEADER, locale ?? '');
+  const res = NextResponse.next({ request: { headers } });
+  if (locale === 'ar' && !req.cookies.has(LOCALE_COOKIE)) {
+    res.cookies.set(LOCALE_COOKIE, 'ar', { path: '/', maxAge: LOCALE_COOKIE_MAX_AGE, sameSite: 'lax' });
+  }
+  return res;
+}
+
 export function middleware(req: NextRequest) {
   if (studioMode() === 'public' && closedInPublicMode(req.nextUrl.pathname)) {
     return NextResponse.json({ error: 'Not available on this public studio.' }, { status: 403 });
@@ -49,16 +68,16 @@ export function middleware(req: NextRequest) {
   if (statsToken && tokenMatches(statsToken, process.env.STATS_TOKEN)) return exchanged(req, STATS_COOKIE, statsToken, '/stats');
 
   const expected = process.env.STUDIO_TOKEN;
-  if (!expected) return NextResponse.next();
+  if (!expected) return served(req);
 
   // Health stays open so an uptime check does not need the secret. It reports
   // whether services are reachable and never touches project data.
-  if (req.nextUrl.pathname === '/api/health') return NextResponse.next();
+  if (req.nextUrl.pathname === '/api/health') return served(req);
 
   // So do the front page, the privacy policy and the terms, and the front
   // page's demo media: they hold nothing of anyone's, and Google's OAuth
   // consent screen links to the policy and terms for anyone to read.
-  if (publicPage(req.nextUrl.pathname)) return NextResponse.next();
+  if (publicPage(req.nextUrl.pathname)) return served(req);
 
   // `?token=...` is the way in: it is exchanged for a cookie and stripped from
   // the URL immediately, so the secret is not left in history, in a bookmark,
@@ -69,7 +88,7 @@ export function middleware(req: NextRequest) {
   const bearer = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   const cookie = req.cookies.get(COOKIE)?.value;
   const supplied = bearer || cookie;
-  if (supplied && tokenMatches(supplied, expected)) return NextResponse.next();
+  if (supplied && tokenMatches(supplied, expected)) return served(req);
 
   return NextResponse.json(
     { error: 'This studio requires STUDIO_TOKEN. Open it once as ?token=<the token>.' },

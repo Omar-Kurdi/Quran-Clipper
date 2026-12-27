@@ -1,16 +1,14 @@
-import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
-import { Landing } from '@/components/landing/Landing';
+import { redirect } from 'next/navigation';
+import { HomePage } from '@/components/landing/HomePage';
+import { PAGE_WORDS } from '@/components/landing/pageWords';
 import { LOCALE_COOKIE } from '@/lib/i18n';
+import { pageMetadata } from '@/lib/site';
 
-export const metadata: Metadata = {
-  title: 'Quran-Clipper — recitation clips, captioned to the voice',
-  description:
-    'Make vertical Quran recitation videos with captions timed to the reciter: ten built-in reciters or your own recording, translations, and Shorts, Reels and TikTok sizes, rendered in your browser.',
-};
+export const generateMetadata = () => pageMetadata({ path: '/', locale: 'en', ...PAGE_WORDS.en.home });
 
 export default async function Home() {
-  // No language on record is a first visit: the page asks which, and the studio follows the answer.
-  const chosen = (await cookies()).has(LOCALE_COOKIE);
-  return <Landing askLanguage={!chosen} />;
+  // Someone who chose Arabic goes to its address. A search engine keeps no cookies, so it reads both.
+  if ((await cookies()).get(LOCALE_COOKIE)?.value === 'ar') redirect('/ar');
+  return <HomePage locale="en" />;
 }

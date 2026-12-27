@@ -12,7 +12,7 @@ export const LANDING_COPY = {
   en: {
     nav: { open: 'Open the studio', language: 'عربي', languageLabel: 'اقرأ هذه الصفحة بالعربية' },
     hero: {
-      title: 'Recitation clips, captioned to the voice.',
+      title: 'Make Quran videos, captioned to the voice.',
       body:
         'Choose a reciter and a passage, or bring a recording of your own. Quran-Clipper times every ayah to the recitation, adds the translation you pick, and makes a vertical video for Shorts, Reels and TikTok — in your browser, free.',
       open: 'Open the studio',
@@ -57,9 +57,9 @@ export const LANDING_COPY = {
       ],
     },
     reciters: {
-      title: 'Reciters recorded ayah by ayah',
+      title: 'Reciters, ready ayah by ayah',
       body:
-        'Every built-in reciter is the Quran Foundation’s recording of each ayah on its own, so the passage you choose starts and ends exactly where it should — or bring any recitation you have permission to use.',
+        'Every built-in recitation comes from the Quran Foundation and is kept one ayah at a time, so the passage you choose starts and ends exactly where it should — or bring any recitation you have permission to use.',
       own: 'Your own recording',
     },
     facts: {
@@ -67,7 +67,7 @@ export const LANDING_COPY = {
       items: [
         { term: 'Made on your device', text: 'The video renders in your browser. Only a recording of your own goes to the server, to be timed, and it is not kept.' },
         { term: 'Sized for each platform', text: 'YouTube Shorts, Instagram Reels, TikTok and Facebook, with their safe areas shown.' },
-        { term: 'Translations', text: 'Choose one or more, shown under the Arabic of every caption.' },
+        { term: 'Translations', text: 'More than 80 languages, up to three at a time under the Arabic of every caption.' },
         { term: 'Arabic and English', text: 'The whole studio, right to left or left to right.' },
         { term: 'No account', text: 'Open it and start. Your projects stay in your browser.' },
         { term: 'Not for monetized videos', text: 'Share what you make freely, but do not monetize it: no ad revenue, sponsorships, paid content or sales. The studio and the speech models that time its captions are licensed for non-commercial use only.' },
@@ -79,7 +79,7 @@ export const LANDING_COPY = {
   ar: {
     nav: { open: 'افتح الاستوديو', language: 'English', languageLabel: 'Read this page in English' },
     hero: {
-      title: 'مقاطع تلاوة تظهر آياتها مع صوت القارئ.',
+      title: 'اصنع فيديوهات قرآن تظهر آياتها مع صوت القارئ.',
       body:
         'اختر قارئًا ومقطعًا، أو ارفع تسجيلًا من عندك. يضبط Quran-Clipper توقيت كل آية على التلاوة، ويضيف الترجمة التي تختارها، ويصنع مقطعًا عموديًا لـ Shorts وReels وTikTok — في متصفحك، مجانًا.',
       open: 'افتح الاستوديو',
@@ -122,8 +122,8 @@ export const LANDING_COPY = {
       ],
     },
     reciters: {
-      title: 'قرّاء مسجَّلة تلاواتهم آيةً آية',
-      body: 'كل قارئ مدمج هو تسجيل Quran Foundation لكل آية على حدة، فيبدأ المقطع الذي تختاره وينتهي حيث يجب تمامًا — أو استعمل أي تلاوة لديك إذن باستعمالها.',
+      title: 'قرّاء تلاواتهم جاهزة آيةً آية',
+      body: 'كل تلاوة مدمجة من Quran Foundation ومحفوظة آيةً آية، فيبدأ المقطع الذي تختاره وينتهي حيث يجب تمامًا — أو استعمل أي تلاوة لديك إذن باستعمالها.',
       own: 'تسجيلك أنت',
     },
     facts: {
@@ -131,7 +131,7 @@ export const LANDING_COPY = {
       items: [
         { term: 'يُصنع على جهازك', text: 'يُصنع الفيديو في متصفحك. لا يُرسل إلى الخادم إلا تسجيلك الخاص، لضبط توقيته، ولا يُحتفظ به.' },
         { term: 'بمقاس كل منصة', text: 'YouTube Shorts وInstagram Reels وTikTok وFacebook، مع إظهار المناطق الآمنة.' },
-        { term: 'الترجمات', text: 'اختر واحدة أو أكثر، تظهر تحت النص العربي في كل مقطع.' },
+        { term: 'الترجمات', text: 'أكثر من 80 لغة، تظهر حتى ثلاث منها معًا تحت النص العربي في كل مقطع.' },
         { term: 'بالعربية والإنجليزية', text: 'الاستوديو كله، من اليمين إلى اليسار أو العكس.' },
         { term: 'بلا حساب', text: 'افتحه وابدأ. تبقى مشاريعك في متصفحك.' },
         { term: 'ليس لمقاطع تُحقَّق منها أرباح', text: 'انشر ما تصنعه مجانًا، لكن لا تحقّق منه ربحًا: لا عائدات إعلانات ولا رعاية ولا محتوى مدفوع ولا بيع. الاستوديو ونماذج الكلام التي تضبط توقيت مقاطعه مرخّصة للاستعمال غير التجاري فقط.' },

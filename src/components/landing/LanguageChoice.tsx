@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Dialog } from '@/components/Dialog';
 import { useLocale } from '@/components/LocaleProvider';
 import { DICTIONARIES, LOCALES } from '@/lib/i18n';
+import { localePath } from '@/lib/site';
 import { LANGUAGE_PROMPT } from './landingCopy';
 
 /**
@@ -17,6 +18,7 @@ export function LanguageChoice({ ask }: { ask: boolean }) {
   const choose = (next: typeof locale) => {
     setLocale(next);
     setOpen(false);
+    if (next !== locale) window.location.assign(localePath('/', next));
   };
   return (
     <Dialog

@@ -552,6 +552,7 @@ an optional capability, and the app degrades cleanly without it.
 | `DATABASE_URL` | durable saved projects | — | Leave it **unset** to use in-memory storage. See [Database](#database-optional). |
 | `PEXELS_API_KEY` | pasting Pexels *page* links; a matched clip's background | — | Without it, copy the file link from Pexels instead, and a match picks among the built-in backgrounds. |
 | `STUDIO_TOKEN` | serving this beyond localhost | — | Shared secret in front of the whole studio. Unset means no authentication at all. See below. |
+| `SITE_URL` | hosting a public studio of your own | `https://quran.furqanlabs.com` | The address the front page, the guides and the sitemap give search engines and link previews. |
 | `STUDIO_MODE` | — | `personal` | `public` for a studio anyone can use -- see [A public studio](#a-public-studio). Passed by `./start.sh` from `.studio-mode`, which `./install.sh` writes. |
 | `MATCH_QUEUE_LIMIT` | — | `20` | How many matches may wait at once before the next is told to try later. |
 | `MATCH_QUEUE_PER_VISITOR` | — | `2` | On a public studio, how many of those one visitor (one address) may hold, waiting or running. |
