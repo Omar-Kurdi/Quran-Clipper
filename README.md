@@ -12,7 +12,8 @@ word to the audio, sets the Arabic in the Madani mushaf's own script with a tran
 it, and exports the finished clip, all in the browser. Free for personal and non-commercial use
 (see [LICENSE](LICENSE)).
 
-**Try it:** a temporary demo, for testing, runs at **[quran.furqanlabs.com](https://quran.furqanlabs.com)** feedback is appreciated on **hello@furqanlabs.com**.
+**Try it:** **[quran.furqanlabs.com](https://quran.furqanlabs.com)**, free, with no account and nothing to install. Feedback is
+welcome at **hello@furqanlabs.com**.
 
 **Watch:** Shorts made with it, on **[YouTube](https://www.youtube.com/@Quran-Clipper/shorts)**.
 

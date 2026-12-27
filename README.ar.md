@@ -13,7 +13,7 @@
 المدني نفسه والترجمة تحتها، ويصدّر المقطع جاهزًا، كل ذلك داخل المتصفح. مجاني للاستخدام الشخصي وغير
 التجاري (انظر [الترخيص](LICENSE)).
 
-**جرّبه:** نسخة تجريبية مؤقتة للاختبار على **[quran.furqanlabs.com](https://quran.furqanlabs.com)**.
+**جرّبه:** **[quran.furqanlabs.com](https://quran.furqanlabs.com/ar)**، مجانًا، بلا حساب ولا تثبيت. ونرحّب بملاحظاتك على **hello@furqanlabs.com**.
 
 **شاهد:** مقاطع قصيرة صُنعت به على **[يوتيوب](https://www.youtube.com/@Quran-Clipper/shorts)**.
 
