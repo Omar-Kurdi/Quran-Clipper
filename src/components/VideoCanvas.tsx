@@ -5,7 +5,7 @@ import { useOffsetBox } from '@/hooks/useOffsetBox';
 import { VerseData, arabicFontFamily, usableArabicFont } from '@/lib/quranData';
 import { useStudioConfig } from '@/hooks/useStudioConfig';
 import {
-  mushafCaption, mushafRows, pagesUsedBy, ensureQpcPages, wrapCaption, inFaceScript, FALLBACK_ARABIC_FAMILY, QPC_V2, SURAH_NAME_FAMILY, qpcPageFamily,
+  mushafCaption, mushafRows, pagesUsedBy, ensureQpcPages, wrapCaption, inFaceScript, drawableIn, FALLBACK_ARABIC_FAMILY, QPC_V2, SURAH_NAME_FAMILY, qpcPageFamily,
   type MushafRow
 } from '@/lib/mushafFonts';
 import { blurPath } from '@/lib/glBlur';
@@ -1165,7 +1165,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
       for (const layer of captions) {
         // In the script the chosen face is drawn for: an IndoPak face draws IndoPak text.
         const activeVerse = inFaceScript(layer.verse, arabicFontId);
-        const displayArabic = getDisplayArabic(activeVerse);
+        const displayArabic = drawableIn(arabicFontFamily(arabicFontId), getDisplayArabic(activeVerse));
         if (!displayArabic || (layer.opacity <= 0 && layer.translationOpacity <= 0)) continue;
         // The mushaf draws each word as one glyph from its page's own font, so
         // the text and the family change together or not at all. Glyphs are

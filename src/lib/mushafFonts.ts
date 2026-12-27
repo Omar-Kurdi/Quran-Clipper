@@ -371,3 +371,39 @@ export function withIndopak<V extends { verseKey: string; words?: { arabic: stri
   });
   return changed ? filled : verses;
 }
+
+/**
+ * What Digital Khatt has to be given to draw a mark as the mushaf prints it.
+ *
+ * The upstream writes a tanween turned to meem before ب as the whole tanween
+ * and a small meem (عَلِيمٌۢ بِذَاتِ, 8:43). The mushaf prints one vowel and the
+ * meem, and this face has places for only those two: given both, it drew the
+ * meem through the tanween, in all 339 words that have one. The word list's
+ * spelling, which older projects hold, also puts a meem on the wrong side of a
+ * tanween to say the two strokes stand side by side; the face has those as
+ * characters of their own.
+ *
+ * The rest are single words: the dots of 12:11 and 11:41, which it has under
+ * other codes and drew as question marks; 17:7's small waw, set over the next
+ * letter; and 41:44's stop sign, set over a stacked tanween.
+ *
+ * Compared with the page glyphs of the printed mushaf.
+ */
+const DIGITAL_KHATT_FORMS: readonly [RegExp, string][] = [
+  [/\u064B(?=\u06E2)/g, '\u064E'],
+  [/\u064C(?=\u06E2)/g, '\u064F'],
+  [/\u064D(?=\u06ED)/g, '\u0650'],
+  [/\u064B\u06ED/g, '\u08F0'],
+  [/\u064C\u06ED/g, '\u08F1'],
+  [/\u064D\u06E2/g, '\u08F2'],
+  [/\u06EB/g, '\u06EC'],
+  [/\u06EA/g, '\u065C'],
+  [/(\u06E5\u0653\u0640)(?=\u0654)/g, '$1\u0640'],
+  [/(\u0649\u0651)\u064C(?=\s*[\u06D6-\u06DB])/g, '$1\u08F1'],
+];
+
+/** Uthmani text as `family` needs it written to draw it. Pixels only: the word list keeps the upstream's spelling. */
+export function drawableIn(family: string, text: string): string {
+  if (family !== FALLBACK_ARABIC_FAMILY) return text;
+  return DIGITAL_KHATT_FORMS.reduce((drawn, [written, form]) => drawn.replace(written, form), text);
+}

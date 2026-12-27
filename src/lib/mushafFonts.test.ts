@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   surahNameText, pagesUsedBy, canDrawAsMushaf, qpcPageFamily, qpcPageUrl, mushafCaption,
-  QPC_V2, SURAH_NAME_FAMILY, withGlyphs, wrapCaption, mushafRows, inFaceScript, indopakFor, withIndopak
+  QPC_V2, SURAH_NAME_FAMILY, withGlyphs, wrapCaption, mushafRows, inFaceScript, indopakFor, withIndopak, drawableIn, FALLBACK_ARABIC_FAMILY
 } from './mushafFonts';
 
 describe('surahNameText', () => {
@@ -312,5 +312,32 @@ describe('the IndoPak faces', () => {
     const filled = withIndopak(saved, [{ verseKey: '32:18', words }]);
     expect(filled[0].words.map(word => word.indopak)).toEqual(['لَا', 'يَسۡتَوٗنَ‏']);
     expect(withIndopak(filled, [{ verseKey: '32:18', words }])).toBe(filled);
+  });
+});
+
+describe('drawableIn Digital Khatt', () => {
+  const drawn = (text: string) => drawableIn(FALLBACK_ARABIC_FAMILY, text);
+
+  it('writes a tanween turned to meem as one vowel and the meem, as the mushaf prints it', () => {
+    expect(drawn('عَلِيم\u064C\u06E2 بِذَاتِ')).toBe('عَلِيم\u064F\u06E2 بِذَاتِ'); // 8:43
+    expect(drawn('أَبَد\u064B\u06E2ا')).toBe('أَبَد\u064E\u06E2ا'); // 2:95
+    expect(drawn('كَافِر\u064D\u06ED بِهِ')).toBe('كَافِر\u0650\u06ED بِهِ'); // 2:41
+    expect(drawn('عَدُو\u0651\u064C\u06E2 \u06DA')).toBe('عَدُو\u0651\u064F\u06E2 \u06DA'); // 18:50
+  });
+
+  it("reads the word list's meem on the other side as a tanween side by side, not as a meem", () => {
+    expect(drawn('هُد\u064B\u06EDى')).toBe('هُد\u08F0ى');
+    expect(drawn('بِمَفَازَة\u064D\u06E2 مِّنَ')).toBe('بِمَفَازَة\u08F2 مِّنَ');
+  });
+
+  it('uses the dots the face has, where it drew question marks', () => {
+    expect(drawn('تَأْمَ\u06EBنَّا')).toBe('تَأْمَ\u06ECنَّا'); // 12:11
+    expect(drawn('مَجْر\u06EAىٰهَا')).toBe('مَجْر\u065Cىٰهَا'); // 11:41
+  });
+
+  it('leaves an ordinary tanween, the word count, and every other face alone', () => {
+    expect(drawn('غَفُورٌ رَّحِيمٌ ۚ')).toBe('غَفُورٌ رَّحِيمٌ ۚ');
+    expect(drawn('وَعَرَبِى\u0651\u064C \u06D7 قُلْ').split(' ')).toHaveLength(3);
+    expect(drawableIn('Amiri', 'عَلِيم\u064C\u06E2')).toBe('عَلِيم\u064C\u06E2');
   });
 });
