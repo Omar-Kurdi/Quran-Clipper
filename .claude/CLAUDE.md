@@ -67,6 +67,22 @@ runs neither in CI nor as part of `npm run verify`.
   one while breaking the other is not an improvement; see `docs/ALIGNMENT.md`.
 - Never change application behaviour to make an alignment check pass.
 
+## Before showing the user something
+
+"It runs" is not a test. This covers pages, tools, commands and lists as well as
+the studio.
+
+1. Do the user's own task with it, start to finish, in a real browser: replay,
+   undo, stop, come back to it.
+2. Check results against answers known another way, and check every item, not a
+   sample, when a script can.
+3. Try the awkward cases: phone width, first visit, reload, new tab, English and
+   Arabic.
+4. Confirm a server path before giving a command that uses it, or say plainly
+   that it is unconfirmed.
+5. Say what was tested and what was not, such as how something sounds. For work
+   with many items, show one or two before making the rest.
+
 ## Finishing
 
 - Review the final `git diff` before calling a task done. Everything in it
