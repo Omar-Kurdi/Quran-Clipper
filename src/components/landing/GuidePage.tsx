@@ -9,6 +9,7 @@ import { LANDING_COPY } from './landingCopy';
 import { SiteFooter, SiteHeader } from './SiteChrome';
 import { translationLanguages } from './translationLanguages';
 import { StepVideo } from './StepVideo';
+import { StudioLink } from './StudioLink';
 import './landing.css';
 
 /** One how-to: the steps, the studio shown doing them, and what people ask next. */
@@ -32,7 +33,7 @@ export function GuidePage({ slug }: { slug: GuideSlug }) {
             </li>
           ))}
         </ol>
-        <p><Link className="lp-cta" href="/video-creator">{frame.open}</Link></p>
+        <p><StudioLink className="lp-cta">{frame.open}</StudioLink></p>
         <h2>{frame.questions}</h2>
         {guide.questions.map(({ q, a }) => (
           <section key={q}>

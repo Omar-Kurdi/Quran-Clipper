@@ -7,6 +7,7 @@ import { localePath } from '@/lib/site';
 import { GUIDE_FRAME } from './guideCopy';
 import { LANDING_COPY } from './landingCopy';
 import { SiteFooter, SiteHeader } from './SiteChrome';
+import { StudioLink } from './StudioLink';
 import './landing.css';
 
 /** Who can be chosen in the studio, and how much of each is ready. */
@@ -35,7 +36,7 @@ export function RecitersPage({ reciters }: { reciters: PublicReciter[] }) {
           {frame.recitersOwn}{' '}
           <Link href={localePath('/guides/caption-your-own-recitation', locale)}>{frame.recitersOwnLink}</Link>
         </p>
-        <p><Link className="lp-cta" href="/video-creator">{frame.open}</Link></p>
+        <p><StudioLink className="lp-cta">{frame.open}</StudioLink></p>
       </main>
       <SiteFooter copy={copy} />
     </div>

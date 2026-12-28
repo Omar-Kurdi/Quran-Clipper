@@ -1,10 +1,8 @@
-import type { Metadata } from 'next';
 import { LegalPage } from '@/components/landing/LegalPage';
+import { PAGE_WORDS } from '@/components/landing/pageWords';
+import { pageMetadata } from '@/lib/site';
 
-export const metadata: Metadata = {
-  title: 'Terms of service — Quran-Clipper',
-  description: 'The terms for using the Quran-Clipper studio.',
-};
+export const generateMetadata = () => pageMetadata({ path: '/terms', locale: 'en', ...PAGE_WORDS.en.terms });
 
 export default function Terms() {
   return <LegalPage document="terms" />;

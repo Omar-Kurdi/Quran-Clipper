@@ -10,6 +10,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: siteUrl() + localePath(path, locale),
       alternates: { languages: languageAlternates(path) },
     }))),
-    ...['/video-creator', '/credits', '/privacy', '/terms'].map(path => ({ url: siteUrl() + path })),
+    { url: `${siteUrl()}/video-creator` },
   ];
 }

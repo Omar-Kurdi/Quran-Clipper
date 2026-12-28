@@ -10,9 +10,8 @@ import { LanguageChoice } from './LanguageChoice';
 import { LANDING_COPY, type LandingCopy } from './landingCopy';
 import { SiteFooter, SiteHeader } from './SiteChrome';
 import { StepVideo } from './StepVideo';
+import { StudioLink } from './StudioLink';
 import './landing.css';
-
-const STUDIO = '/video-creator';
 
 /**
  * The public front page: what the studio makes, shown running, then how, then
@@ -31,7 +30,7 @@ export function Landing({ askLanguage = false, reciters }: { askLanguage?: boole
           <div className="lp-hero-text">
             <h1 id="lp-title">{copy.hero.title}</h1>
             <p>{copy.hero.body}</p>
-            <Link className="lp-cta" href={STUDIO}>{copy.hero.open}</Link>
+            <StudioLink className="lp-cta">{copy.hero.open}</StudioLink>
           </div>
           <HeroDemo copy={copy.hero} />
         </section>
@@ -53,7 +52,7 @@ export function Landing({ askLanguage = false, reciters }: { askLanguage?: boole
         <section className="lp-closing" aria-labelledby="lp-closing-title">
           <h2 id="lp-closing-title">{copy.closing.title}</h2>
           <p>{copy.closing.body}</p>
-          <Link className="lp-cta" href={STUDIO}>{copy.closing.open}</Link>
+          <StudioLink className="lp-cta">{copy.closing.open}</StudioLink>
         </section>
       </main>
       <SiteFooter copy={copy} />

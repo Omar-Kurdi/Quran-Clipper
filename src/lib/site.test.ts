@@ -9,7 +9,11 @@ describe('public addresses', () => {
     expect(pathLocale('/ar/reciters')).toBe('ar');
     expect(pathLocale('/guides/caption-your-own-recitation/')).toBe('en');
     // The visitor's own choice decides these, as it always has.
-    for (const path of ['/video-creator', '/privacy', '/arabic']) expect(pathLocale(path)).toBeNull();
+    for (const path of ['/video-creator', '/arabic']) expect(pathLocale(path)).toBeNull();
+    for (const path of ['/guides', '/privacy', '/terms', '/credits']) {
+      expect(pathLocale(path)).toBe('en');
+      expect(pathLocale(`/ar${path}`)).toBe('ar');
+    }
   });
 
   it('gives every page one Arabic address, read back as Arabic, open whatever the token says', () => {

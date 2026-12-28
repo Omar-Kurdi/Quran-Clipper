@@ -17,7 +17,9 @@ export type GuideSlug = (typeof GUIDE_SLUGS)[number];
 export const isGuideSlug = (slug: string): slug is GuideSlug => (GUIDE_SLUGS as readonly string[]).includes(slug);
 
 /** Pages with an address in each language: English at the path, Arabic under `/ar`. */
-export const TRANSLATED_PATHS: readonly string[] = ['/', '/reciters', ...GUIDE_SLUGS.map(slug => `/guides/${slug}`)];
+export const TRANSLATED_PATHS: readonly string[] = [
+  '/', '/reciters', '/guides', ...GUIDE_SLUGS.map(slug => `/guides/${slug}`), '/credits', '/privacy', '/terms',
+];
 
 /** One of `TRANSLATED_PATHS` at its address in `locale`. */
 export const localePath = (path: string, locale: Locale): string =>

@@ -552,3 +552,35 @@
 :root[dir='rtl'] .language-list span { text-align: right; }
 :root[dir='ltr'] .language-list span { text-align: left; }
 .language-list small { color: var(--p-muted); }
+
+/* -- The first visit's language question ------------------------------------------ */
+
+.lp-language {
+  /* Sticky, not fixed: it takes its own space at the page's end, so the footer can still be reached. */
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 24px;
+  padding: 12px var(--lp-gutter) calc(12px + env(safe-area-inset-bottom));
+  background: var(--p-surface);
+  border-top: 1px solid var(--p-edge);
+}
+.lp-language p { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; font-size: 0.92rem; }
+.lp-language div { display: flex; gap: 10px; }
+.lp-language button {
+  min-width: 96px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--p-edge);
+  border-radius: 10px;
+  background: none;
+  color: var(--p-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lp-language button:hover { border-color: var(--p-accent); color: var(--p-accent-bright); }

@@ -1,10 +1,8 @@
-import type { Metadata } from 'next';
 import { LegalPage } from '@/components/landing/LegalPage';
+import { PAGE_WORDS } from '@/components/landing/pageWords';
+import { pageMetadata } from '@/lib/site';
 
-export const metadata: Metadata = {
-  title: 'Privacy policy — Quran-Clipper',
-  description: 'What the Quran-Clipper studio does with your recordings, your projects and your YouTube access.',
-};
+export const generateMetadata = () => pageMetadata({ path: '/privacy', locale: 'en', ...PAGE_WORDS.en.privacy });
 
 export default function Privacy() {
   return <LegalPage document="privacy" />;

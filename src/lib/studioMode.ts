@@ -47,7 +47,7 @@ export function closedInPublicMode(pathname: string): boolean {
 
 const PUBLIC_PATHS = new Set([
   ...TRANSLATED_PATHS.flatMap(path => [path, localePath(path, 'ar')]),
-  '/privacy', '/terms', '/credits', '/robots.txt', '/sitemap.xml', '/icon.png', '/apple-icon.png',
+  '/robots.txt', '/sitemap.xml', '/icon.png', '/apple-icon.png',
 ]);
 
 /**

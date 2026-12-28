@@ -1,10 +1,8 @@
-import type { Metadata } from 'next';
 import { LegalPage } from '@/components/landing/LegalPage';
+import { PAGE_WORDS } from '@/components/landing/pageWords';
+import { pageMetadata } from '@/lib/site';
 
-export const metadata: Metadata = {
-  title: 'Credits — Quran-Clipper',
-  description: 'The fonts, data, recordings and models Quran-Clipper is built on, and their licences.',
-};
+export const generateMetadata = () => pageMetadata({ path: '/credits', locale: 'en', ...PAGE_WORDS.en.credits });
 
 export default function Credits() {
   return <LegalPage document="credits" />;
