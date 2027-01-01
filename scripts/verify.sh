@@ -73,6 +73,7 @@ if [[ -n "$PY" ]]; then
   run "alignment rules" alignment-rules "$PY" scripts/test_alignment_rules.py
   run "detection rules" detection-rules "$PY" scripts/test_detection_rules.py
   run "phrase search"   phrase-search   "$PY" scripts/test_phrase_search.py
+  run "said twice"      said-twice      "$PY" scripts/test_said_twice.py
   run "ground truth"    ground-truth    "$PY" scripts/test_eval_segments.py
   run "caption rules"   caption-rules   "$PY" scripts/test_caption_rules.py
   run "QUL assist"      qul-assist      "$PY" scripts/test_qul_assist.py

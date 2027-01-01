@@ -472,6 +472,28 @@ on top of it hid a second recitation of `وَلَقَدْ أَرْسَلْنَا
 leaving the passage on screen as though it were said once. The script now carries which words were
 put back, and those are trusted.
 
+### A repeat has to be heard twice
+
+Both sources can write a repeat nobody recited. A cut that lands inside a word leaves two windows
+that each read it whole, which scripts it twice; and a hole can hold no more than the edge of a word
+already placed. A short clip has few of either, but 21 whole surahs (5.8 hours) had about twenty an hour, most of
+them one word: Ya-Sin's يسٓ went on screen three times. So before anything is timed, `said_twice`
+puts each step back to the audio.
+
+- **Each saying is read by itself.** Said twice inside one window, a phrase is usually written once
+  by both models, so reading the joined stretch alone would throw out most real repeats.
+- **Either model will do, and so will the whole stretch if it fits better said twice.** Each misses
+  real repeats the other hears.
+- **Or the reciter stops, having just said the words, and begins with them again.** A word cut out of
+  running speech often reads as nothing, so this one is read with four seconds of the recitation
+  around it: 33:22's `قَالُوا۟` and 59:23's `هُوَ ٱللَّهُ` are heard no other way. It needs the stop,
+  because half of a cut word can be guessed whole from that much context.
+- **What cannot be judged stays:** a saying too long to read, or no phoneme model. Length never
+  counts against a repeat; one word is as real as ten.
+
+Set against the ground truth, which says which repeats are real: all 90 real ones stay, and 21 of the
+22 false ones go. A first version, tuned only on surahs with no ground truth, took out six real ones.
+
 ### Trimming must not change the answer
 
 The same passage has to segment the same way whether it is read out of a 96-second excerpt or the

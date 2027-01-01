@@ -3876,12 +3876,10 @@ def align_recitation(
             pcm, ref_words, boundaries, emission, sec_per_frame, decoded_phrases, phrase_ends, whole, heard_before, on_phrase
         )
 
-    read = None
-    if phoneme_reading:
-        from . import phoneme_reading as reading  # a trial's model, loaded only when asked for
+    def placed(words: list[int]) -> list[AlignedWord]:
+        return align_script(emission, ref_words, words, sec_per_frame)[0]
 
-        read = reading.read_script(phoneme_reading, pcm, ref_words, by_decode)
-    script, repeated = read if read is not None else by_decode()
+    script, repeated = _script_heard(phoneme_reading, pcm, ref_words, by_decode, placed) if phoneme_reading else by_decode()
 
     # The one pass that decides all timing, over the whole clip at once.
     # Monotonic and gapless by construction: every scripted word is given
@@ -3935,3 +3933,30 @@ def align_recitation(
         grouping=grouping,
     )
 
+
+def _script_heard(
+    name: str,
+    pcm: np.ndarray,
+    ref_words: list[tuple[str, int, str]],
+    by_decode: Callable[[], tuple[list[int], list[bool]]],
+    placed: Callable[[list[int]], list[AlignedWord]],
+) -> tuple[list[int], list[bool]]:
+    """The script as the phoneme reading ``name`` has it, or the decoder where that cannot read the passage.
+
+    Without the repeats nobody recited, which a cut falling inside a word can
+    write: see `said_twice`. ``placed`` gives a script's words their times.
+    """
+    from . import phoneme, phoneme_reading, said_twice  # a model, loaded only when asked for
+
+    script, repeated = phoneme_reading.read_script(name, pcm, ref_words, by_decode) or by_decode()
+
+    def listen() -> said_twice.Listener:
+        return said_twice.Listener(pcm, ref_words, _skeletons(ref_words), phoneme.load(phoneme_reading.BEST_READER), _letters_heard)
+
+    return said_twice.drop_unsaid(script, repeated, placed, listen)
+
+
+def _letters_heard(clip: np.ndarray) -> str:
+    """The letters a stretch of audio reads back as, read by itself."""
+    emission = compute_emission(clip)
+    return "".join(_skeleton(token) for token in decode_window(emission, 0, emission.shape[1]).split())
