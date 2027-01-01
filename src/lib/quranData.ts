@@ -10,6 +10,10 @@ export interface Reciter {
   qfId?: number;
   /** Or its chapter-only reciter's id: whole-surah recordings cut into ayah files here. */
   chapterId?: number;
+  /** Or the folder of a reciter who is not the Foundation's: only the surahs put there are offered. */
+  folder?: string;
+  /** Who published the recordings, named with the reciter wherever a clip is described. */
+  credit?: string;
 }
 
 /** The reciters offered when starting a clip. */
@@ -127,9 +131,10 @@ export interface VerseData {
 /**
  * The built-in reciters: every recitation the Quran Foundation publishes one
  * file per ayah, then its chapter-only reciters cut into ayah files, bar the
- * ones excluded -- `qfReciters.json`, which `./add_new_reciters` extends.
+ * ones excluded, then the ones that are not the Foundation's --
+ * `qfReciters.json`, which `./add_new_reciters` extends.
  */
-export const RECITERS: Reciter[] = [...qfCatalog.reciters, ...qfCatalog.chapterReciters];
+export const RECITERS: Reciter[] = [...qfCatalog.reciters, ...qfCatalog.chapterReciters, ...qfCatalog.ownReciters];
 
 export const SURAHS_LIST: Surah[] = [
   { number: 1, nameEnglish: "Al-Fatihah", nameArabic: "الفاتحة", englishTranslation: "The Opening", numberOfAyahs: 7, revelationType: "Meccan" },

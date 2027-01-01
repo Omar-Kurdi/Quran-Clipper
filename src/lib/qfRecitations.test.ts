@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, it, expect } from 'vitest';
-import { qfPassage, qfPassageOf, qfPassageUrl, readyChapterSurahs } from './qfRecitations';
+import { qfPassage, qfPassageOf, qfPassageUrl, readyChapterSurahs, readySurahs } from './qfRecitations';
 
 describe('qfPassageUrl and qfPassageOf', () => {
   it('names a passage and reads it back, from any origin', () => {
@@ -150,5 +150,41 @@ describe('a chapter reciter surah with an unsure join', () => {
   it('offers none starting or ending at it, and says where to start or end instead', async () => {
     await expect(qfPassage('qfc-19', 74, 3, 4)).rejects.toThrow(/74:3 cannot start a passage yet.*Start at 74:2/);
     await expect(qfPassage('qfc-19', 74, 1, 2)).rejects.toThrow(/74:2 cannot end a passage yet.*End at 74:3/);
+  });
+});
+
+describe('a reciter who is not the Foundation\'s', () => {
+  const saved = { dir: process.env.QC_QF_AUDIO_DIR, mode: process.env.STUDIO_MODE };
+  let dir = '';
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(os.tmpdir(), 'qc-qf-'));
+    mkdirSync(path.join(dir, 'own-hajj'));
+    process.env.QC_QF_AUDIO_DIR = dir;
+    process.env.STUDIO_MODE = 'personal';
+    // He passes over 55:64-65.
+    writeFileSync(path.join(dir, 'own-hajj', '055.json'), JSON.stringify({ surah: 55, timing: 'aligner',
+      ayahs: [62, 63, 66, 67].map(ayah => ({ ayah, file: `0550${ayah}.mp3`, ms: 2000, segments: [[1, 100, 900]] })) }));
+  });
+  afterEach(() => {
+    for (const [name, value] of [['QC_QF_AUDIO_DIR', saved.dir], ['STUDIO_MODE', saved.mode]] as const) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+
+  it('lists the surahs put here, on a personal studio too, and nobody with none', () => {
+    expect(readySurahs()).toEqual({ 'own-hajj': [55] });
+  });
+
+  it('serves a passage the recording has', async () => {
+    expect((await qfPassage('own-hajj', 55, 62, 63))?.totalSeconds).toBe(4);
+  });
+
+  it('says which ayahs the recording does not have', async () => {
+    await expect(qfPassage('own-hajj', 55, 62, 67)).rejects.toThrow(/does not have 55:64-65/);
+  });
+
+  it('never goes to fetch a surah that is not here', async () => {
+    await expect(qfPassage('own-hajj', 2, 1, 5)).rejects.toThrow(/surah 2 is not on this studio/);
   });
 });

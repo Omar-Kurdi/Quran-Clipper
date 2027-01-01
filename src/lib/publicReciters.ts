@@ -12,6 +12,7 @@ interface Listed {
   name: string;
   arabicName: string;
   style?: string;
+  folder?: string;
 }
 
 const bare = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, '');
@@ -20,14 +21,14 @@ const bare = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, '');
  * The reciters this studio can really offer now.
  *
  * `ready` holds the surahs cut so far for each whole-surah reciter; one with
- * none is left out, and a reciter missing from it is recorded ayah by ayah and
- * has them all, as does everyone on a personal studio, which cuts a surah when it is first used. The catalogue lists a person once per style, which is why its
+ * none is left out, as is one who is not the Foundation's (`folder`) and is
+ * missing from it. Any other missing from it is recorded ayah by ayah and has them all, as does everyone on a personal studio, which cuts a surah when it is first used. The catalogue lists a person once per style, which is why its
  * length is not a number of reciters.
  */
 export function publicReciters(listed: readonly Listed[], ready: Record<string, readonly number[]> = {}): PublicReciter[] {
   const people = new Map<string, PublicReciter>();
   for (const reciter of listed) {
-    const surahs = ready[reciter.id]?.length;
+    const surahs = ready[reciter.id]?.length ?? (reciter.folder ? 0 : undefined);
     if (surahs === 0) continue;
     const name = bare(reciter.name);
     const known = people.get(name);

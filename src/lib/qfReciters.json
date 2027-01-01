@@ -1,5 +1,5 @@
 {
-  "_about": "The studio's built-in reciters: every Quran Foundation recitation published as one audio file per ayah, with word timings (GET /resources/recitations). Written by scripts/qf-reciters.mjs -- `./add_new_reciters` adds the ones QF publishes later. `excluded` are never offered, whatever QF lists. `chapterReciters` are the Foundation's chapter-only reciters (GET /resources/chapter_reciters): whole-surah recordings the script cuts into ayah files with the aligner, ids qfc-<id>; `chapterExcluded` are never offered.",
+  "_about": "The studio's built-in reciters: every Quran Foundation recitation published as one audio file per ayah, with word timings (GET /resources/recitations). Written by scripts/qf-reciters.mjs -- `./add_new_reciters` adds the ones QF publishes later. `excluded` are never offered, whatever QF lists. `chapterReciters` are the Foundation's chapter-only reciters (GET /resources/chapter_reciters): whole-surah recordings the script cuts into ayah files with the aligner, ids qfc-<id>; `chapterExcluded` are never offered. `ownReciters` are not the Foundation's: recordings cut with `cut-folder` and placed in `folder` under the audio folder by hand, offered only for the surahs found there and never fetched or synced; `credit` is named beside the reciter wherever a clip is described.",
   "excluded": [
     { "qfId": 7, "name": "Mishari Rashid al-Afasy", "reason": "Left out at the owner's request (2026-10-15)." }
   ],
@@ -40,5 +40,11 @@
     { "id": "qfc-160", "chapterId": 160, "name": "Bandar Baleela", "arabicName": "بندر بليلة", "style": "Murattal" },
     { "id": "qfc-175", "chapterId": 175, "name": "Abdullah Abu Sharida", "arabicName": "عبد الله أبو شريدة", "style": "Murattal" },
     { "id": "qfc-176", "chapterId": 176, "name": "Ahmed Tahoun (beta)", "arabicName": "أحمد عبد الحميد طاحون (تجريبي)", "style": "Murattal" }
+  ],
+  "ownReciters": [
+    { "id": "own-almusa", "folder": "own-almusa", "name": "Abdullah Almusa", "arabicName": "عبد الله الموسى", "style": "Murattal" },
+    { "id": "own-muafaq", "folder": "own-muafaq", "name": "Obaida Muafaq", "arabicName": "عبيدة موفق", "style": "Murattal" },
+    { "id": "own-hajj", "folder": "own-hajj", "name": "Mukhtar Al Hajj", "arabicName": "مختار الحاج", "style": "Murattal" },
+    { "id": "own-aqel", "folder": "own-aqel", "name": "Alaa Aqel", "arabicName": "علاء عقل", "style": "Murattal", "credit": "Rawafed Media" }
   ]
 }

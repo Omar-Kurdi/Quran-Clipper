@@ -19,6 +19,21 @@ describe('reciterReady', () => {
   });
 });
 
+describe('a reciter who is not the Foundation\'s', () => {
+  const own = { id: 'own-aqel', folder: 'own-aqel' };
+
+  it('is offered only for the surahs put on this studio, whichever kind of studio it is', () => {
+    expect(reciterReady(own, 36, { 'own-aqel': [36] })).toBe(true);
+    expect(reciterReady(own, 2, { 'own-aqel': [36] })).toBe(false);
+    expect(offeredReciters([ayahByAyah, own], { 'own-aqel': [36] })).toEqual([ayahByAyah, own]);
+  });
+
+  it('is not listed on a fresh clone, which has none of the recordings', () => {
+    expect(offeredReciters([ayahByAyah, own, jabir], {})).toEqual([ayahByAyah, jabir]);
+    expect(offeredReciters([ayahByAyah, own], undefined)).toEqual([ayahByAyah]);
+  });
+});
+
 describe('offeredReciters', () => {
   it('leaves out a chapter reciter with nothing ready, as Abdullah Ali Jabir on the public studio', () => {
     expect(offeredReciters([ayahByAyah, jabir, muaiqly], ready)).toEqual([ayahByAyah, muaiqly]);

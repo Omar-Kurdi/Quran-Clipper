@@ -59,7 +59,7 @@ export const LANDING_COPY = {
     reciters: {
       title: 'Reciters, ready ayah by ayah',
       body:
-        'Every built-in recitation comes from the Quran Foundation and is kept one ayah at a time, so the passage you choose starts and ends exactly where it should — or bring any recitation you have permission to use.',
+        'Every built-in recitation is kept one ayah at a time, so the passage you choose starts and ends exactly where it should — or bring any recitation you have permission to use.',
       own: 'Your own recording',
     },
     facts: {
@@ -123,7 +123,7 @@ export const LANDING_COPY = {
     },
     reciters: {
       title: 'قرّاء تلاواتهم جاهزة آيةً آية',
-      body: 'كل تلاوة مدمجة من Quran Foundation ومحفوظة آيةً آية، فيبدأ المقطع الذي تختاره وينتهي حيث يجب تمامًا — أو استعمل أي تلاوة لديك إذن باستعمالها.',
+      body: 'كل تلاوة مدمجة محفوظة آيةً آية، فيبدأ المقطع الذي تختاره وينتهي حيث يجب تمامًا — أو استعمل أي تلاوة لديك إذن باستعمالها.',
       own: 'تسجيلك أنت',
     },
     facts: {

@@ -25,7 +25,7 @@ export const DESCRIPTION_MAX = 5000;
 /** Across the whole list, commas included. */
 export const TAGS_MAX = 500;
 
-export interface PublishInput {
+export interface PublishInput extends RecordingCredit {
   surahNumber: number;
   surahNameArabic: string;
   surahNameEnglish: string;
@@ -238,7 +238,7 @@ export function buildPublishMetadata(input: PublishInput): PublishMetadata {
 
   const head = [
     `${surah} (${input.surahNameArabic}) · Ayah ${input.ayahEnd > input.ayahStart ? `${input.ayahStart}-${input.ayahEnd}` : input.ayahStart}`,
-    reciter ? `Reciter: ${reciter}` : ''
+    reciter ? `Reciter: ${[reciter, input.reciterCredit?.trim()].filter(Boolean).join(', ')}` : ''
   ].filter(Boolean).join('\n');
 
   const tail = `${credits.join('\n')}\n\n${hashtags.join(' ')}`;
@@ -287,4 +287,9 @@ export function buildPublishMetadata(input: PublishInput): PublishMetadata {
  */
 export function captionFileText(meta: PublishMetadata): string {
   return [meta.title, '---', meta.description, '---', `TAGS\n${meta.tags.join(', ')}`].join('\n\n');
+}
+
+/** Who published the reciter's recordings, where using them asks for that to be named: written beside the reciter. */
+interface RecordingCredit {
+  reciterCredit?: string;
 }

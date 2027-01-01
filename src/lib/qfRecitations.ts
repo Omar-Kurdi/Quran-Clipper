@@ -34,12 +34,14 @@ export interface QfReciter {
   qfId?: number;
   /** Or its chapter-only reciter, whose surah recordings `scripts/qf-reciters.mjs` cuts into ayah files. */
   chapterId?: number;
+  /** Or the folder of a reciter who is not the Foundation's, filled by hand: never fetched, cut or synced here. */
+  folder?: string;
   name: string;
   arabicName: string;
   style: string;
 }
 
-export const QF_RECITERS: QfReciter[] = [...catalog.reciters, ...catalog.chapterReciters];
+export const QF_RECITERS: QfReciter[] = [...catalog.reciters, ...catalog.chapterReciters, ...catalog.ownReciters];
 
 /**
  * Where the ayah files are: outside the checkout, because `next build` reads
@@ -64,8 +66,15 @@ interface ChapterAyah {
 
 export const qfReciter = (id: string): QfReciter | undefined => QF_RECITERS.find(reciter => reciter.id === id);
 
-/** A reciter's folder of ayah files: its recitation id, or `c` and its chapter-reciter id (QF numbers the two apart). */
-const folderOf = (reciter: QfReciter) => (reciter.chapterId ? `c${reciter.chapterId}` : String(reciter.qfId));
+/** A reciter's folder of ayah files: its own, its recitation id, or `c` and its chapter-reciter id (QF numbers the two apart). */
+const folderOf = (reciter: QfReciter) => reciter.folder ?? (reciter.chapterId ? `c${reciter.chapterId}` : String(reciter.qfId));
+
+/** The surahs a reciter has whole on this machine. No folder: nothing of theirs is here. */
+const surahsOnDisk = (reciter: QfReciter): number[] => {
+  const folder = path.join(audioDir(), folderOf(reciter));
+  const files = existsSync(folder) ? readdirSync(folder) : [];
+  return files.flatMap(file => /^(\d{3})\.json$/.exec(file)?.[1] ?? []).map(Number).sort((a, b) => a - b);
+};
 
 /**
  * On a public studio, the surahs each chapter reciter has cut and ready, by
@@ -78,12 +87,20 @@ export function readyChapterSurahs(): Record<string, number[]> | undefined {
   const ready: Record<string, number[]> = {};
   for (const reciter of QF_RECITERS) {
     if (!reciter.chapterId) continue;
-    const folder = path.join(audioDir(), folderOf(reciter));
-    // No folder: nothing of this reciter's has been cut here yet.
-    const files = existsSync(folder) ? readdirSync(folder) : [];
-    ready[reciter.id] = files.flatMap(file => /^(\d{3})\.json$/.exec(file)?.[1] ?? []).map(Number).sort((a, b) => a - b);
+    ready[reciter.id] = surahsOnDisk(reciter);
   }
   return ready;
+}
+
+/**
+ * The surahs of everyone who has only what is on this machine: on any studio
+ * the reciters who are not the Foundation's, since nothing can fetch theirs,
+ * and on a public one the chapter reciters too. An id left out of it is a
+ * Foundation reciter with every surah to be had, or one of the others with none.
+ */
+export function readySurahs(): Record<string, number[]> {
+  const own = QF_RECITERS.filter(reciter => reciter.folder).map(reciter => [reciter.id, surahsOnDisk(reciter)] as const);
+  return { ...readyChapterSurahs(), ...Object.fromEntries(own.filter(([, surahs]) => surahs.length)) };
 }
 
 /** A surah of a chapter reciter that could not be cut ayah by ayah exactly, and so is not offered. */
@@ -103,6 +120,17 @@ const fetching = new Map<string, Promise<void>>();
 const unavailable = (reciter: QfReciter, surah: number) =>
   `${reciter.name}'s surah ${surah} could not be cut ayah by ayah exactly, so it is not offered. Choose another reciter for it.`;
 
+/** Why a surah not on disk is not to be fetched now, or null when it is. */
+function whyNotFetched(reciter: QfReciter, surah: number, folder: string): string | null {
+  if (reciter.folder) return `${reciter.name}'s surah ${surah} is not on this studio. Choose another reciter for it.`;
+  // A public studio never cuts on a visitor's request: a long surah would keep them waiting for half an
+  // hour and the server's aligner busy. Its surahs are cut ahead of time (./cut_reciters) or not offered.
+  if (!reciter.chapterId || studioMode() !== 'public') return null;
+  return existsSync(path.join(folder, `${pad(surah)}.rejected.json`))
+    ? unavailable(reciter, surah)
+    : `${reciter.name}'s surah ${surah} is not ready on this studio yet. Choose another reciter for it.`;
+}
+
 /**
  * One chapter's ayahs on disk, fetching it first when it is not there yet. A
  * chapter reciter's surah is cut by the aligner as well, which takes minutes
@@ -112,13 +140,8 @@ async function chapter(reciter: QfReciter, surah: number): Promise<{ ayahs: Chap
   const folder = path.join(audioDir(), folderOf(reciter));
   const file = path.join(folder, `${pad(surah)}.json`);
   if (!existsSync(file)) {
-    // A public studio never cuts on a visitor's request: a long surah would keep them waiting for half an
-    // hour and the server's aligner busy. Its surahs are cut ahead of time (./cut_reciters) or not offered.
-    if (reciter.chapterId && studioMode() === 'public') {
-      throw new QfSurahUnavailable(existsSync(path.join(folder, `${pad(surah)}.rejected.json`))
-        ? unavailable(reciter, surah)
-        : `${reciter.name}'s surah ${surah} is not ready on this studio yet. Choose another reciter for it.`);
-    }
+    const refusal = whyNotFetched(reciter, surah, folder);
+    if (refusal) throw new QfSurahUnavailable(refusal);
     const key = `${reciter.id}:${surah}`;
     if (!fetching.has(key)) {
       fetching.set(key, execFileAsync(process.execPath, [
@@ -168,6 +191,17 @@ const unsureMessage = (reciter: QfReciter, surah: number, edge: UnsureJoin, star
       : `${reciter.name}'s ${surah}:1 cannot start a passage yet: where the opening ends in the recording is not certain. Choose another reciter for it.`)
     : `${reciter.name}'s ${surah}:${end} cannot end a passage yet: where it ends in the recording is not certain. End at ${surah}:${end + 1}.`;
 
+const absentAyahs = (ayahs: ChapterAyah[], start: number, end: number): number[] => {
+  const here = new Set(ayahs.map(entry => entry.ayah));
+  return Array.from({ length: end - start + 1 }, (_, i) => start + i).filter(ayah => !here.has(ayah));
+};
+
+/** A recording that stops early or passes over ayahs: says which, as a passage holding them cannot be made. */
+const absentMessage = (reciter: QfReciter, surah: number, absent: number[]) => {
+  const [first, last] = [absent[0], absent[absent.length - 1]];
+  return `${reciter.name}'s recording does not have ${surah}:${first}${last > first ? `-${last}` : ''}. Choose a passage without ${last > first ? 'them' : 'it'}, or another reciter.`;
+};
+
 /** Where each ayah of `start`-`end` lies in the passage's stitched file. */
 export async function qfPassage(reciterId: string, surah: number, start: number, end: number): Promise<QfPassage | null> {
   const reciter = qfReciter(reciterId);
@@ -176,7 +210,11 @@ export async function qfPassage(reciterId: string, surah: number, start: number,
   const edge = unsureEdge(unsure, start, end);
   if (edge) throw new QfPassageEdgeUnsure(unsureMessage(reciter, surah, edge, start, end));
   const ayahs = all.filter(entry => entry.ayah >= start && entry.ayah <= end);
-  if (ayahs.length !== end - start + 1) return null;
+  if (ayahs.length !== end - start + 1) {
+    const absent = reciter.folder ? absentAyahs(ayahs, start, end) : [];
+    if (absent.length) throw new QfSurahUnavailable(absentMessage(reciter, surah, absent));
+    return null;
+  }
   let at = 0;
   const placed = ayahs.map(entry => {
     const from = at;

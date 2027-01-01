@@ -8,7 +8,7 @@ export interface StudioConfig {
   mode: StudioMode;
   /** Arabic faces whose files are not on this server, and `surah-name` when the badge face is not. */
   missingFonts: ReadonlySet<string>;
-  /** On a public studio, the surahs each chapter reciter has ready (`readyChapterSurahs`); undefined where any can be had. */
+  /** The surahs ready here of each reciter who has only those (`readySurahs`); undefined until the answer arrives. */
   readySurahs: ReadySurahs;
 }
 

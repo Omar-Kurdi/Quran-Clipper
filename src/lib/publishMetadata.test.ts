@@ -52,6 +52,13 @@ describe('publish metadata', () => {
     expect(new Set(extras).size).toBe(extras.length);
   });
 
+  it('names who published the recordings beside the reciter, where that is asked for', () => {
+    const meta = buildPublishMetadata({ ...base, reciterName: 'Alaa Aqel', reciterCredit: 'Rawafed Media' });
+    expect(meta.description).toContain('Reciter: Alaa Aqel, Rawafed Media\n');
+    expect(meta.title).not.toContain('Rawafed');
+    expect(buildPublishMetadata(base).description).toContain('Reciter: Abdul Rahman Al-Sudais\n');
+  });
+
   it('gives one clip the same title every time it is asked', () => {
     // The panel re-renders and the copy button reads it again; a title that
     // reshuffled between the two would put something on the clipboard that

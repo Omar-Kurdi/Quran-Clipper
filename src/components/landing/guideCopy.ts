@@ -29,7 +29,7 @@ export const GUIDE_FRAME = {
     languagesIntro: 'Several of these have more than one translation. The list in the studio shows each translator by name.',
     reciters: 'Reciters',
     recitersIntro:
-      'These recitations are built into the studio, from the Quran Foundation. Choose a reciter and a passage and the captions arrive already timed, starting and ending on the ayahs you picked.',
+      'These recitations are built into the studio. Most come from the Quran Foundation; the credits page names the rest. Choose a reciter and a passage and the captions arrive already timed, starting and ending on the ayahs you picked.',
     partial: (count: number) => `${count} ${count === 1 ? 'surah' : 'surahs'} so far`,
     styles: {} as Record<string, string>,
     recitersOwn: 'Your reciter is not here? Upload a recitation you have permission to use, and the studio finds the ayahs and times them for you.',
@@ -44,7 +44,7 @@ export const GUIDE_FRAME = {
     languagesIntro: 'لعدد من هذه اللغات أكثر من ترجمة، وتجد أسماء المترجمين في قائمة الاستوديو.',
     reciters: 'القرّاء',
     recitersIntro:
-      'هذه التلاوات مدمجة في الاستوديو، من Quran Foundation. اختر قارئًا ومقطعًا فتأتي الآيات مضبوطة التوقيت، تبدأ وتنتهي عند الآيات التي اخترتها.',
+      'هذه التلاوات مدمجة في الاستوديو. معظمها من Quran Foundation، وصفحة «الشكر والمصادر» تذكر الباقي. اختر قارئًا ومقطعًا فتأتي الآيات مضبوطة التوقيت، تبدأ وتنتهي عند الآيات التي اخترتها.',
     partial: (count: number) => `المتاح من سوره حتى الآن: ${count}`,
     styles: { Murattal: 'مرتّل', Mujawwad: 'مجوّد', Muallim: 'معلّم' } as Record<string, string>,
     recitersOwn: 'لم تجد قارئك؟ ارفع تلاوة لديك إذن باستعمالها، فيعرف الاستوديو آياتها ويضبط توقيتها.',

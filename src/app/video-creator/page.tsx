@@ -3199,7 +3199,7 @@ export default function VideoCreatorPage() {
       ayahStart: clipPassage.start,
       ayahEnd: clipPassage.end,
       // An upload's reciter is the artist its own tag names, where it names one: blank rather than a guess.
-      reciterName: customAudioFile ? uploadTags?.artist?.trim() || '' : selectedReciterMeta?.name || '',
+      reciterName: customAudioFile ? uploadTags?.artist?.trim() || '' : selectedReciterMeta?.name || '', reciterCredit: customAudioFile ? undefined : selectedReciterMeta?.credit,
       wordByWord: !!canvasConfig.translationFollowsWords,
       // Credited only when the card draws it.
       tafsirName: canvasConfig.showTafsir && verses.some(verse => shownTafsir(verses, tafsir.texts, verse.verseKey)) ? TAFSIR_NAME : undefined,

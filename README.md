@@ -77,7 +77,7 @@ those are structural properties of the method, not tuning. See [docs/ALIGNMENT.m
   uses. Warsh, Qalun, Duri, Susi and Shuʿbah differ in the letters themselves, not merely in
   pronunciation, so they are not a setting: they would need their own text, their own fonts
   and their own aligner vocabulary. See [FutureIdeas.md](FutureIdeas.md).
-- **The built-in reciters are the Quran Foundation's recordings of each ayah on its own** -- every
+- **Most built-in reciters are the Quran Foundation's recordings of each ayah on its own** -- every
   recitation it publishes one file per ayah (`src/lib/qfReciters.json`). A passage plays as its ayah files laid end to end
   (`/api/audio/ayahs`), so each ayah starts exactly where its file starts: nothing is measured or
   estimated to find it. Inside an ayah, the Foundation's word timings give each word its time,
@@ -128,6 +128,20 @@ those are structural properties of the method, not tuning. See [docs/ALIGNMENT.m
   another program uses the GPU hard, and `./cut_reciters pause`, `resume`, `stop` and `status` do
   what they say -- run again, it carries on where it stopped. They are kept and synced with the
   Foundation like the others (`chapter_recitations:<id>`).
+
+  And four recorded by the surah that are not the Foundation's (`ownReciters`, ids `own-…`), cut the
+  same way with `./cut_reciters folders`:
+
+  | Reciter | Arabic | Style |
+  |---|---|---|
+  | Abdullah Almusa | عبد الله الموسى | Murattal |
+  | Obaida Muafaq | عبيدة موفق | Murattal |
+  | Mukhtar Al Hajj | مختار الحاج | Murattal |
+  | Alaa Aqel (Rawafed Media) | علاء عقل | Murattal |
+
+  Their recordings are not downloaded by anything here: a studio offers them only for the surahs found
+  in `qf-audio/own-…/`, so a fresh copy does not list them, and the hosted one does. Almusa's recording
+  ends at 37:177, and Al Hajj's passes over 55:64-65.
 
 **Timing your own audio**
 - Two interchangeable matching providers behind one endpoint — see [Audio matching](#audio-matching).
