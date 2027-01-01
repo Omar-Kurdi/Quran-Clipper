@@ -201,6 +201,7 @@ export async function POST(req: NextRequest) {
       highlightColor: asHighlightColour(body.highlightColor),
       surahBadgeText: body.surahBadgeText || '',
       surahBadgeSubtitleText: body.surahBadgeSubtitleText || '',
+      showRiwayah: body.showRiwayah ?? null,
       bgType: body.bgType || 'video',
       bgUrl: body.bgUrl || 'https://videos.pexels.com/video-files/18953366/18953366-hd_1080_1920_30fps.mp4',
       bgUrls: Array.isArray(body.bgUrls) ? body.bgUrls : [],

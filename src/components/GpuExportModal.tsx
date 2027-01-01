@@ -160,6 +160,8 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
    * YouTube on Friday, and neither is a property of the recitation.
    */
   const [destinations, setDestinations] = useState<string[]>(() => [framePresetId]);
+  /** Warsh is being tested: each export asks that its words were checked, and opening the dialog again asks again. */
+  const [wordsChecked, setWordsChecked] = useState(false);
   /** Whether to hand the renders to the studio's server, so the tab can be closed. */
   const [onServer, setOnServer] = useState(false);
   /** Every clip of the recording, each to every destination, through the queue in this tab. */
@@ -270,6 +272,7 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
   const [wasOpen, setWasOpen] = useState(isOpen);
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen);
+    setWordsChecked(false);
     if (isOpen) {
       setExportedBlobUrl(null);
       setExportedBlob(null);
@@ -665,10 +668,16 @@ export const GpuExportModal: React.FC<GpuExportModalProps> = ({
                     {t.exportModal.renderOnServer}
                   </label>
                 )}
+                {publish.riwayah && (
+                  <label className="flex items-center gap-2 text-[13px] font-semibold text-slate-100 cursor-pointer" title={t.source.warshNote}>
+                    <input type="checkbox" checked={wordsChecked} onChange={e => setWordsChecked(e.target.checked)} className="w-4 h-4 accent-amber-500" />
+                    {t.source.warshChecked}
+                  </label>
+                )}
                 <button
                   onClick={() => void render()}
-                  disabled={plans.length === 0 || server.sending}
-                  title={plans.length === 0 ? t.exportModal.noDestination : undefined}
+                  disabled={plans.length === 0 || server.sending || (!!publish.riwayah && !wordsChecked)}
+                  title={plans.length === 0 ? t.exportModal.noDestination : publish.riwayah && !wordsChecked ? t.source.warshCheckFirst : undefined}
                   className="ms-auto h-11 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-slate-950 text-[15px] font-bold transition-colors"
                 >
                   {server.sending ? t.serverRender.sending : t.exportModal.renderVideos(plans.length * (allClips ? batch.length : 1))}

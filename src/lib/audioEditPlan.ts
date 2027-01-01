@@ -93,7 +93,7 @@ interface Timed {
 }
 
 /** The mushaf's signs that a reciter may stop here, as `publishedPhrases` reads them. */
-const STOP_SIGNS = /[\u06D6\u06D7\u06D8\u06DA\u06DB]\s*$/;
+const STOP_SIGNS = /[\u06D6\u06D7\u06D8\u06DA\u06DB\u08CC]\s*$/;
 
 /**
  * What a pause ends: an ayah, a stop inside one, or neither. A caption's

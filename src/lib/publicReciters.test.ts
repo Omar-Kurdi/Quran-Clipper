@@ -16,6 +16,14 @@ describe('publicReciters', () => {
     ]);
   });
 
+  it('lists a Hafs reciter again for their Warsh recitation, each with its own surahs', () => {
+    const warsh = { id: 'warsh-a', folder: 'warsh-a', riwayah: 'warsh' as const, name: 'Abdul Basit', arabicName: 'عبد الباسط', style: 'Murattal' };
+    expect(publicReciters([listed[0], warsh], { 'warsh-a': [1, 36] })).toEqual([
+      { name: 'Abdul Basit', arabicName: 'عبد الباسط', styles: ['Murattal'] },
+      { name: 'Abdul Basit', arabicName: 'عبد الباسط', styles: ['Murattal'], riwayah: 'warsh', surahs: 2 },
+    ]);
+  });
+
   it('lists everyone where surahs are cut when first used', () => {
     expect(publicReciters(listed)).toHaveLength(3);
   });

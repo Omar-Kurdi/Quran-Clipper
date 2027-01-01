@@ -3,6 +3,7 @@ export interface PublicReciter {
   name: string;
   arabicName: string;
   styles: string[];
+  riwayah?: 'warsh';
   /** Surahs offered, where that is fewer than all 114. */
   surahs?: number;
 }
@@ -13,6 +14,7 @@ interface Listed {
   arabicName: string;
   style?: string;
   folder?: string;
+  riwayah?: 'warsh';
 }
 
 const bare = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, '');
@@ -31,16 +33,19 @@ export function publicReciters(listed: readonly Listed[], ready: Record<string, 
     const surahs = ready[reciter.id]?.length ?? (reciter.folder ? 0 : undefined);
     if (surahs === 0) continue;
     const name = bare(reciter.name);
-    const known = people.get(name);
+    // Once for each riwayah they recite: their Warsh recitation is another one, not a style of the Hafs one.
+    const person = `${name}|${reciter.riwayah ?? ''}`;
+    const known = people.get(person);
     const style = reciter.style ?? '';
     if (known) {
       if (style && !known.styles.includes(style)) known.styles.push(style);
       continue;
     }
-    people.set(name, {
+    people.set(person, {
       name,
       arabicName: bare(reciter.arabicName),
       styles: style ? [style] : [],
+      ...(reciter.riwayah ? { riwayah: reciter.riwayah } : {}),
       ...(surahs !== undefined && surahs < 114 ? { surahs } : {}),
     });
   }

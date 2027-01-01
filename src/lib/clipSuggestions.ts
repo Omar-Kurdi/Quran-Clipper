@@ -78,7 +78,7 @@ type Ayah = { key: string; first: number; last: number; start: number; end: numb
  * something the clip left out.
  */
 export function carriesOn(text: string): boolean {
-  const first = (text.trim().split(/\s+/)[0] || '').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '');
+  const first = (text.trim().split(/\s+/)[0] || '').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u08C9-\u08FF]/g, '');
   return first === 'ثم' || first === 'بل' || /^ف/.test(first);
 }
 

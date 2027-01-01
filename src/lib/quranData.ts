@@ -14,6 +14,8 @@ export interface Reciter {
   folder?: string;
   /** Who published the recordings, named with the reciter wherever a clip is described. */
   credit?: string;
+  /** The riwayah recited, where it is not Hafs. */
+  riwayah?: 'warsh';
 }
 
 /** The reciters offered when starting a clip. */
@@ -89,6 +91,17 @@ export interface VerseData {
   checked?: boolean;
   /** The reciter going back over this ayah after reading on: a repeat, marked as one in the editor. */
   repeat?: boolean;
+  /** The riwayah this caption's text is, where it is not Hafs: the content sync must not put Hafs text over it. */
+  riwayah?: 'warsh';
+  /**
+   * The Hafs ayah this one is in, where its own number is not the Hafs one: what is published about
+   * it is kept under that number. `before` and `after` are the words of that ayah on either side of
+   * this one, so a translation can be cut where the ayah is (`hafsWords`).
+   *
+   * Where it joins more than one Hafs ayah, as 2:1 does, `key` is the first and `also` the rest;
+   * `before` is then of the first and `after` of the last.
+   */
+  hafs?: { key: string; also?: string[]; before?: string[]; after?: string[] };
   // Optional segment-specific display overrides from AI matching.
   // Useful when only part of an ayah is recited or repeated.
   displayTextUthmani?: string;
@@ -134,7 +147,19 @@ export interface VerseData {
  * ones excluded, then the ones that are not the Foundation's --
  * `qfReciters.json`, which `./add_new_reciters` extends.
  */
-export const RECITERS: Reciter[] = [...qfCatalog.reciters, ...qfCatalog.chapterReciters, ...qfCatalog.ownReciters];
+export const RECITERS: Reciter[] = [
+  ...qfCatalog.reciters, ...qfCatalog.chapterReciters, ...qfCatalog.ownReciters,
+  // Warsh, being tested: offered only where their prepared surahs are on the disk (`warshTest`).
+  { id: 'warsh-haraz', folder: 'warsh-haraz', riwayah: 'warsh', name: 'Hisham Al Haraz', arabicName: 'هشام الهراز', style: 'Murattal' },
+  { id: 'warsh-kushi', folder: 'warsh-kushi', riwayah: 'warsh', name: 'Al Uyoun Al Kushi', arabicName: 'العيون الكوشي', style: 'Murattal' },
+  { id: 'warsh-daghoush', folder: 'warsh-daghoush', riwayah: 'warsh', name: 'Abdul Karim Al Daghoush', arabicName: 'عبد الكريم الدغوش', style: 'Murattal' },
+  { id: 'warsh-jazairi', folder: 'warsh-jazairi', riwayah: 'warsh', name: 'Yassin Al Jazairi', arabicName: 'ياسين الجزائري', style: 'Murattal' },
+  { id: 'warsh-husary', folder: 'warsh-husary', riwayah: 'warsh', name: 'Mahmoud Khalil Al-Husary', arabicName: 'محمود خليل الحصري', style: 'Murattal' },
+  { id: 'warsh-abdulbasit', folder: 'warsh-abdulbasit', riwayah: 'warsh', name: 'Abdul Basit Abdul Samad', arabicName: 'عبد الباسط عبد الصمد', style: 'Murattal' },
+  { id: 'warsh-dosari', folder: 'warsh-dosari', riwayah: 'warsh', name: 'Ibrahim Al-Dosari', arabicName: 'إبراهيم الدوسري', style: 'Murattal' },
+  { id: 'warsh-diban', folder: 'warsh-diban', riwayah: 'warsh', name: 'Ahmed Diban', arabicName: 'أحمد ديبان', style: 'Murattal' },
+  { id: 'warsh-ifrad', folder: 'warsh-ifrad', riwayah: 'warsh', name: 'Rasheed Ifrad', arabicName: 'رشيد إفراد', style: 'Murattal' },
+];
 
 export const SURAHS_LIST: Surah[] = [
   { number: 1, nameEnglish: "Al-Fatihah", nameArabic: "الفاتحة", englishTranslation: "The Opening", numberOfAyahs: 7, revelationType: "Meccan" },
@@ -496,11 +521,15 @@ const BUILTIN_ARABIC_FONT = { id: FONT_ARABIC_BUILTIN, name: 'Amiri', className:
  * see `mushafFonts`. `file` is one file under `public/` whose presence says
  * the face is installed -- `/api/fonts` checks it.
  */
+/** The King Fahd Complex's own Warsh face, as published: its licence forbids changing it. It and the Complex's Warsh text go together. */
+export const FONT_WARSH = 'KfgqpcWarsh';
+
 export const FONTS_ARABIC = [
   { id: QPC_V2, name: 'Madani Mushaf', className: 'font-mushaf', family: FALLBACK_ARABIC_FAMILY, mushaf: true, file: 'fonts/qcf/p1.woff2' },
   { id: 'DigitalKhatt', name: 'Digital Khatt', className: 'font-digitalkhatt', family: 'DigitalKhatt New Madina', mushaf: false, file: 'fonts/unicode/DigitalKhattV2.otf' },
   { id: 'DigitalKhattIndoPak', name: 'Digital Khatt IndoPak', className: 'font-digitalkhatt-indopak', family: 'DigitalKhatt IndoPak', mushaf: false, file: 'fonts/unicode/DigitalKhattIndoPak.otf' },
-  { id: 'IndopakNastaleeq', name: 'Indopak Nastaleeq', className: 'font-indopak-nastaleeq', family: 'AlQuran IndoPak by QuranWBW', mushaf: false, file: 'fonts/unicode/IndopakNastaleeq.woff2' }
+  { id: 'IndopakNastaleeq', name: 'Indopak Nastaleeq', className: 'font-indopak-nastaleeq', family: 'AlQuran IndoPak by QuranWBW', mushaf: false, file: 'fonts/unicode/IndopakNastaleeq.woff2' },
+  { id: FONT_WARSH, name: 'Madinah Mushaf, Warsh', className: 'font-warsh', family: 'KFGQPC Warsh', mushaf: false, file: 'fonts/unicode/kfgqpc_warsh_v30.ttf' }
 ];
 
 /**

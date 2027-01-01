@@ -9,7 +9,8 @@
  * cut into clips of its own, those clips. Pure, so it can be tested.
  */
 
-import { SURAHS_LIST } from './quranData';
+import { isWarsh, surahAyahs } from './riwayah';
+import { SURAHS_LIST, type VerseData } from './quranData';
 import { clipMadeAt, clipVerses, inPlayOrder, normalizeClips, windowClipProject } from './recordingClips';
 
 export interface LibraryProject {
@@ -176,7 +177,7 @@ export function libraryOf(projects: LibraryProject[], done: ExportedClip[]) {
     const kind = key.startsWith('upload:') ? 'upload' : 'reciter';
     const surah = SURAHS_LIST.find(each => each.number === latest.surahNumber);
     const clips = clipsOf(kind, group, exported);
-    const coverage = Array.from({ length: surah?.numberOfAyahs ?? 0 }, (_, i) =>
+    const coverage = Array.from({ length: surah ? surahAyahs(surah, Array.isArray(latest.versesJson) && isWarsh(latest.versesJson as VerseData[])) : 0 }, (_, i) =>
       clips.filter(clip => clip.surahNumber === latest.surahNumber && clip.first <= i + 1 && i + 1 <= clip.last).map(clip => clip.number));
     return {
       key, kind, surahNumber: latest.surahNumber,

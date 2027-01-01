@@ -229,6 +229,22 @@ export interface CaptionSource {
    * follow the words (`wordByWord` below).
    */
   words?: { arabic?: string; translation?: string; excluded?: boolean }[];
+  /** Where the ayah is part of a longer Hafs one: the rest of that ayah's words (`VerseData.hafs`). */
+  hafs?: { key?: string; before?: string[]; after?: string[] };
+}
+
+/** The words of the whole ayah the translation is of, those this caption's ayah does not have marked as not shown. */
+function hafsWords({ words, hafs }: CaptionSource): CaptionSource['words'] {
+  if (!hafs?.before && !hafs?.after) return words;
+  const rest = (list: string[] = []) => list.map(arabic => ({ arabic, excluded: true }));
+  return [...rest(hafs.before), ...(words ?? []), ...rest(hafs.after)];
+}
+
+/** The default translation of a caption's whole ayah, whatever part of it the caption shows. */
+export function ayahTranslation(verse: CaptionSource): string {
+  const text = verse.translation || '';
+  const span = autoSpan(text, hafsWords({ ...verse, words: verse.words?.map(word => ({ ...word, excluded: false })) }));
+  return span ? sliceText(text, span) : text;
 }
 
 export interface CaptionTranslation {
@@ -297,7 +313,7 @@ export function translationSpan(verse: CaptionSource, id: string): { published: 
   const published = publishedText(verse, id);
   const chosen = chosenSpan(verse, id);
   if (chosen) return { published, span: chosen, chosen: true };
-  const auto = published && splitsTranslation(id) ? autoSpan(published, verse.words) : null;
+  const auto = published && splitsTranslation(id) ? autoSpan(published, hafsWords(verse)) : null;
   return { published, span: auto, chosen: false };
 }
 
@@ -338,7 +354,8 @@ export function captionText(
   const published = publishedText(verse, id);
   const part = (span: Span) => {
     const text = sliceText(published, span);
-    return spanEndsText(published, span) ? numbered(text) : text;
+    // An ayah that is the first part of a Hafs one ends before its text does.
+    return spanEndsText(published, span) || verse.hafs?.after ? numbered(text) : text;
   };
 
   const chosen = chosenSpan(verse, id);

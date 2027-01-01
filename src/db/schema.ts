@@ -100,6 +100,8 @@ export const projects = pgTable('projects', {
   highlightColor: text('highlight_color').notNull().default(''),
   surahBadgeText: text('surah_badge_text').default(''),
   surahBadgeSubtitleText: text('surah_badge_subtitle_text').default(''),
+  /** Whether the riwayah is named on the video; null follows the riwayah (`namesRiwayah`). */
+  showRiwayah: boolean('show_riwayah'),
   
   // Background Settings
   bgType: text('bg_type').notNull().default('video'), // 'video', 'image', 'gradient', 'color'

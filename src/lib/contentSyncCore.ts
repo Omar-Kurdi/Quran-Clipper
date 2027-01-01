@@ -81,6 +81,8 @@ export function applyContentSync(input: ContentSyncInput): ContentSyncResult {
     const current = input.corpus.get(verse.verseKey);
     // An isti'adha or basmala before the passage has no ayah to be synced against.
     if (isOpening(verse)) return verse;
+    // The corpus is Hafs: another riwayah's text is not out of date for differing from it.
+    if (verse.riwayah) return verse;
     if (!current) {
       complete = false;
       return verse;

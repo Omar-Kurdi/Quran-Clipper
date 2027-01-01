@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { LOCALE_COOKIE, type Locale } from '@/lib/i18n';
 import { publicReciters } from '@/lib/publicReciters';
 import { readySurahs } from '@/lib/qfRecitations';
+import { readyWarshSurahs } from '@/lib/warshTest';
 import { RECITERS } from '@/lib/quranData';
 import { studioJsonLd } from '@/lib/site';
 import { Landing } from './Landing';
@@ -17,7 +18,7 @@ export async function HomePage({ locale }: { locale: Locale }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: studioJsonLd(locale, PAGE_WORDS[locale].home.description) }}
       />
-      <Landing askLanguage={ask} reciters={publicReciters(RECITERS, readySurahs())} />
+      <Landing askLanguage={ask} reciters={publicReciters(RECITERS, { ...readySurahs(), ...readyWarshSurahs() })} />
     </>
   );
 }

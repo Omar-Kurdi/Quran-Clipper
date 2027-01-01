@@ -3,6 +3,7 @@ import { cleanHtml, verseWords } from '@/lib/quranCorpus';
 import { quranApiJson, translationIdsToRequest, preferredTranslation } from '@/lib/quranApi';
 import { primaryTranslation } from '@/lib/localTranslations';
 import { RECITERS, SURAHS_LIST } from '@/lib/quranData';
+import { readyWarshSurahs, warshPassage } from '@/lib/warshTest';
 import { qfPassage, qfPassageUrl, QfSurahUnavailable } from '@/lib/qfRecitations';
 
 /** What the Quran API returns per ayah, as far as this route reads it. */
@@ -29,6 +30,21 @@ export async function GET(req: NextRequest) {
     const end = parseInt(searchParams.get('end') || '7', 10);
     const surahMeta = SURAHS_LIST.find(s => s.number === surahNumber) || SURAHS_LIST[0];
     const reciterMeta = RECITERS.find(r => r.id === searchParams.get('reciter')) || RECITERS[0];
+
+    if (reciterMeta.id.startsWith('warsh-')) {
+      const passage = await warshPassage(reciterMeta.id, surahNumber, start, end);
+      if (!passage) {
+        const has = (readyWarshSurahs()[reciterMeta.id] ?? []).map(n => `${n}. ${SURAHS_LIST[n - 1].nameEnglish}`).join(' and ');
+        return NextResponse.json({ success: false, error: has ? `While Warsh is being tested, ${reciterMeta.name} has only ${has}. Choose one of those.` : `${reciterMeta.name}'s Warsh recitation is not on this studio.` }, { status: 404 });
+      }
+      const seconds = passage.to - passage.from;
+      return NextResponse.json({
+        success: true, source: 'warsh_test', surahNumber, surahNameArabic: surahMeta.nameArabic, surahNameEnglish: surahMeta.nameEnglish,
+        audioUrl: qfPassageUrl(reciterMeta.id, surahNumber, start, end),
+        audioDuration: `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`,
+        timingSource: 'measured', timingProvider: 'aligner', verses: passage.verses
+      });
+    }
 
     // Query Quran.com API v4
     try {

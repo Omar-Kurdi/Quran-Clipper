@@ -9,6 +9,7 @@
  * existing projects behave the same.
  */
 
+import { surahAyahs } from './riwayah';
 import { VerseData, VerseWord, SURAHS_LIST } from '@/lib/quranData';
 import { isOpening } from '@/lib/openings';
 import { DEFAULT_TRANSLATION_ID, publishedText, translationSpan } from '@/lib/translations';
@@ -380,7 +381,7 @@ export function addVerseAfter(verses: VerseData[], anchorIndex: number): { verse
   let nextNum = (anchor ? anchor.verseNumber : 0) + 1;
 
   const surahMeta = SURAHS_LIST.find(s => s.number === surahNumber);
-  if (surahMeta && nextNum > surahMeta.numberOfAyahs) {
+  if (surahMeta && nextNum > surahAyahs(surahMeta, anchor?.riwayah === 'warsh')) {
     // Ran past this surah's last ayah -- continue into the next surah rather
     // than producing an ayah number that does not exist.
     surahNumber = Math.min(114, surahNumber + 1);

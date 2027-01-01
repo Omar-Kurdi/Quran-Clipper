@@ -20,7 +20,7 @@ import { useTranslationCatalogue } from '@/hooks/useTranslationCatalogue';
 import { Button } from './Button';
 import { Status } from './Status';
 import { captionChecks } from '@/lib/captionChecks';
-import { sharedTafsirKeys, shownTafsir, TAFSIR_LABEL } from '@/lib/tafsirName';
+import { fetchedTafsir, shownTafsir, TAFSIR_LABEL } from '@/lib/tafsirName';
 import { useT } from './LocaleProvider';
 
 interface InspectorProps {
@@ -179,7 +179,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   // "belongs to the caption before this one" are both derived rather than
   // cleared -- clearing synchronously inside the effect is the cascading render
   // the lint rule is about, and the waveform loader beside it works the same way.
-  const asked = verseKey && range ? `${verseKey}|${range}` : '';
+  const asked = verseKey && range && verse?.riwayah !== 'warsh' ? `${verseKey}|${range}` : '';
   const [found, setFound] = useState<{ asked: string; phrases: { from: number; to: number; elsewhere: { verseKey: string }[] }[] } | null>(null);
   const similar = found?.asked === asked ? found.phrases : [];
   useEffect(() => {
@@ -231,14 +231,14 @@ export const Inspector: React.FC<InspectorProps> = ({
   const words = ensureWords(verse);
   const duration = verse.endTime - verse.startTime;
   const checks = captionChecks(verse);
-  const fetchedTafsir = tafsir?.[verse.verseKey];
+  const { fetched, keys: tafsirKeys } = fetchedTafsir(verses, tafsir ?? {}, verse);
   const shown = tafsir ? shownTafsir(verses, tafsir, verse.verseKey) : undefined;
   // Offered where the fetched text arrived, or an edit stands in for it.
-  const tafsirBox = tafsir && onTafsirText && (fetchedTafsir || shown !== undefined) ? {
-    keys: sharedTafsirKeys(tafsir, verse.verseKey),
-    fetched: fetchedTafsir ?? '',
+  const tafsirBox = tafsir && onTafsirText && (fetched || shown !== undefined) ? {
+    keys: tafsirKeys,
+    fetched: fetched ?? '',
     text: shown ?? '',
-    edited: shown !== fetchedTafsir,
+    edited: shown !== fetched,
   } : null;
 
   return (
@@ -277,7 +277,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           are on screen is the one thing a caption chooses -- so the words
           themselves are the control, rather than a read-only copy of the ayah
           above a second row of chips. */}
-      <WordPicker words={words} glyphs={glyphs} onToggleWord={onToggleWord} />
+      <WordPicker warsh={verse.riwayah === 'warsh'} words={words} glyphs={glyphs} onToggleWord={onToggleWord} />
 
       <TranslationChooser value={translationIds} onChange={onTranslationIds} shown={showTranslation} onShown={onShowTranslation} />
 
@@ -519,10 +519,11 @@ const CheckNote: React.FC<{ onChecked: () => void; onMerge?: () => void; childre
 
 /** The caption's words in the mushaf's own drawing: tap one to take it off screen or put it back. */
 const WordPicker: React.FC<{
+  warsh: boolean;
   words: ReturnType<typeof ensureWords>;
   glyphs: boolean;
   onToggleWord: (wordIndex: number) => void;
-}> = ({ words, glyphs, onToggleWord }) => {
+}> = ({ warsh, words, glyphs, onToggleWord }) => {
   const t = useT();
   const listRef = useRef<HTMLDivElement | null>(null);
   const overhang = useInkOverhang(listRef, `${glyphs}|${words.map(w => w.arabic).join(' ')}`);
@@ -540,7 +541,7 @@ const WordPicker: React.FC<{
               key={`${word.arabic}-${wi}`}
               onClick={() => onToggleWord(wi)}
               aria-pressed={!word.excluded}
-              className={`px-2 py-0.5 rounded-md border font-quran text-xl leading-[1.8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+              className={`px-2 py-0.5 rounded-md border ${warsh ? 'font-warsh' : 'font-quran'} text-xl leading-[1.8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
                 word.excluded
                   ? 'border-red-500/40 bg-red-500/10 text-red-300 line-through'
                   : 'border-slate-700 bg-slate-800/70 text-parchment hover:border-slate-500'

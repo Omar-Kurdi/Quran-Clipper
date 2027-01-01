@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { asBadgeStyle, usableBadgeStyle, badgeRange, badgeSurah, passageBadgeRange, SURAH_NAME_FONT_ID } from './surahBadge';
+import { asBadgeStyle, BADGE_STYLES, paintSurahBadge, type BadgeInput, usableBadgeStyle, badgeRange, badgeSurah, passageBadgeRange, SURAH_NAME_FONT_ID } from './surahBadge';
 
 describe('asBadgeStyle', () => {
   it('reads anything unknown, and every older project, as the pill', () => {
@@ -66,5 +66,34 @@ describe('passageBadgeRange', () => {
 
   it('starts at the first ayah, not an opening', () => {
     expect(passageBadgeRange([at('basmala', 0, 3), ...recording.slice(0, 2)], { start: 0, end: 18.5 }, fallback)).toBe('2:115-116');
+  });
+});
+
+describe('paintSurahBadge', () => {
+  const input: BadgeInput = {
+    style: 'pill', width: 1080, height: 1920, y: 230, accent: '#fff', range: '67:1-7', customTitle: '', subtitle: '', riwayah: '',
+    surah: { number: 67, nameArabic: 'الملك', nameEnglish: 'Al-Mulk' }, watermarkPosition: 'bottom-right',
+    labelFamily: 'Amiri', pixelScale: 1, corner: null, plateOpacity: 0.5,
+  };
+  /** What a badge writes, in order. */
+  const written = (change: Partial<BadgeInput>) => {
+    const texts: string[] = [];
+    const ctx = new Proxy<CanvasRenderingContext2D>(Object.create(null), {
+      get: (own, key) => Reflect.get(own, key) ?? (key === 'measureText'
+        ? (text: string) => ({ width: text.length * 10, actualBoundingBoxAscent: 20, actualBoundingBoxDescent: 5 })
+        : key === 'fillText' ? (text: string) => { texts.push(text); } : () => {}),
+    });
+    paintSurahBadge(ctx, { ...input, ...change });
+    return texts;
+  };
+
+  it.each(BADGE_STYLES)('names the riwayah on the %s badge and keeps the ayah numbers', style => {
+    const texts = written({ style, riwayah: 'رواية ورش عن نافع' });
+    expect(texts.join('\n')).toContain('رواية ورش عن نافع');
+    expect(texts.join('\n')).toContain('67:1-7');
+  });
+
+  it.each(BADGE_STYLES)('leaves the %s badge as it was when the riwayah is not named', style => {
+    expect(written({ style }).join('\n')).not.toContain('رواية');
   });
 });

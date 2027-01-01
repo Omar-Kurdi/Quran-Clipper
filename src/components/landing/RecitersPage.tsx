@@ -27,7 +27,7 @@ export function RecitersPage({ reciters }: { reciters: PublicReciter[] }) {
               <strong>{locale === 'ar' ? reciter.arabicName : reciter.name}</strong>
               <span lang={locale === 'ar' ? 'en' : 'ar'} dir="auto">{locale === 'ar' ? reciter.name : reciter.arabicName}</span>
               <small>
-                {[...reciter.styles.map(style => frame.styles[style] ?? style), ...(reciter.surahs ? [frame.partial(reciter.surahs)] : [])].join(' · ')}
+                {[...(reciter.riwayah ? [frame.warsh] : []), ...reciter.styles.map(style => frame.styles[style] ?? style), ...(reciter.surahs ? [frame.partial(reciter.surahs)] : [])].join(' · ')}
               </small>
             </li>
           ))}

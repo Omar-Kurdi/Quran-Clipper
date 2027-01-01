@@ -3,6 +3,7 @@ import path from 'path';
 import { NextResponse } from 'next/server';
 import { FONTS_ARABIC } from '@/lib/quranData';
 import { readySurahs } from '@/lib/qfRecitations';
+import { readyWarshSurahs } from '@/lib/warshTest';
 import { studioMode } from '@/lib/studioMode';
 import { SURAH_NAME_FONT_ID, SURAH_NAME_FONT_FILE } from '@/lib/surahBadge';
 
@@ -23,5 +24,5 @@ export async function GET() {
     .map(font => font.id);
   // The calligraphic badge's face, reported beside the verse faces.
   if (!installed(SURAH_NAME_FONT_FILE)) missingFonts.push(SURAH_NAME_FONT_ID);
-  return NextResponse.json({ mode: studioMode(), missingFonts, readySurahs: readySurahs() });
+  return NextResponse.json({ mode: studioMode(), missingFonts, readySurahs: { ...readySurahs(), ...readyWarshSurahs() } });
 }

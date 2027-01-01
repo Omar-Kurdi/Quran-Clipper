@@ -47,10 +47,10 @@ export const CUT_TOLERANCE_SEC = 2;
 const LONE_CUT_TOLERANCE_SEC = 5;
 
 /**
- * The mushaf's signs that a reciter may stop here: ۖ ۗ ۘ ۚ ۛ. Not ۙ, which says
+ * The mushaf's signs that a reciter may stop here: ۖ ۗ ۘ ۚ ۛ, and the Warsh mushaf's one sign, U+08CC. Not ۙ, which says
  * do not stop, nor ۜ, a breath-less pause.
  */
-const STOP_SIGNS = /[\u06D6\u06D7\u06D8\u06DA\u06DB]\s*$/;
+const STOP_SIGNS = /[\u06D6\u06D7\u06D8\u06DA\u06DB\u08CC]\s*$/;
 
 /** Whether the mushaf allows a stop after this word. */
 export const stopAllowedAfter = (word: string | undefined): boolean => STOP_SIGNS.test((word || '').trim());

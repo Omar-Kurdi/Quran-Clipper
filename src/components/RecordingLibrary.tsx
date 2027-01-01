@@ -8,6 +8,13 @@ import { projectLength } from '@/lib/projectSearch';
 import { formatStamp } from '@/lib/stamp';
 import { useLocale, useT } from './LocaleProvider';
 import { ConfirmDialog } from './ConfirmDialog';
+import { RiwayahChip } from './RiwayahChip';
+import { isWarsh } from '@/lib/riwayah';
+import type { VerseData } from '@/lib/quranData';
+
+/** Whether a recording's captions are Warsh. */
+const inWarsh = (recording: LibraryRecording) =>
+  Array.isArray(recording.project.versesJson) && isWarsh(recording.project.versesJson as VerseData[]);
 
 export interface OpenRequest {
   project: LibraryProject;
@@ -113,7 +120,7 @@ const SurahCoverage: React.FC<{ recording: LibraryRecording }> = ({ recording })
 };
 
 /** A recording's name, its file or reciter and folder, where it is from, when, and how many of its clips are exported. */
-const RecordingHead: React.FC<{ recording: LibraryRecording; select?: { selected: boolean; onToggle: () => void } }> = ({ recording, select }) => {
+const RecordingHead: React.FC<{ recording: LibraryRecording; select?: { selected: boolean; onToggle: () => void }; warsh?: boolean }> = ({ recording, select, warsh }) => {
   const t = useT();
   const { locale } = useLocale();
   const exported = recording.clips.filter(clip => clip.exported).length;
@@ -126,6 +133,7 @@ const RecordingHead: React.FC<{ recording: LibraryRecording; select?: { selected
             className="self-center w-4 h-4 accent-amber-500 cursor-pointer" />
         )}
         <span className="text-[15px] font-semibold text-slate-100">{recording.surahNameEnglish}</span>
+        {warsh !== undefined && <span className="self-center"><RiwayahChip warsh={warsh} /></span>}
         {recording.artist && <span className="text-[13px] font-semibold text-amber-300" dir="auto" title={t.library.artistTitle}>{recording.artist}</span>}
         {recording.folder && <span className="font-mono text-xs text-slate-300 truncate" dir="auto" title={t.library.folderTitle}>{recording.folder}/</span>}
         {recording.source &&<span className="font-mono text-xs text-slate-400 truncate" dir="auto">{recording.source}</span>}
@@ -154,7 +162,9 @@ const RecordingRow: React.FC<{
   recording: LibraryRecording; removing: boolean; onOpen: RecordingLibraryProps['onOpen']; onRemove: () => void;
   select?: { selected: boolean; onToggle: () => void };
   onRemoveClip?: (clip: LibraryClip) => void;
-}> = ({ recording, removing, onOpen, onRemove, select, onRemoveClip }) => {
+  /** Its riwayah, named once any recording here is Warsh. */
+  warsh?: boolean;
+}> = ({ recording, removing, onOpen, onRemove, select, onRemoveClip, warsh }) => {
   const t = useT();
   const length = projectLength(recording.duration);
   const projectOf = (clip: LibraryClip) => recording.projects.find(p => p.id === clip.projectId) ?? recording.project;
@@ -165,7 +175,7 @@ const RecordingRow: React.FC<{
         <span className="font-mono text-[11px] text-slate-400" dir="ltr">{length ?? ''}</span>
       </div>
       <div className="min-w-0 flex flex-col gap-2">
-        <RecordingHead recording={recording} select={select} />
+        <RecordingHead recording={recording} select={select} warsh={warsh} />
         <SurahCoverage recording={recording} />
         <div className="flex gap-2.5 overflow-x-auto pb-1">
           {recording.clips.map(clip => (
@@ -268,6 +278,7 @@ export const RecordingLibrary: React.FC<RecordingLibraryProps> = ({ projects, do
   });
   // Only what is listed: a search may have hidden some of what was chosen.
   const chosen = selected ? recordings.filter(recording => selected.has(recording.key)) : [];
+  const anyWarsh = recordings.some(inWarsh);
   return (
     <div className="flex flex-col gap-6">
       {latestClips.length > 0 && (
@@ -291,7 +302,7 @@ export const RecordingLibrary: React.FC<RecordingLibraryProps> = ({ projects, do
         <p className="mt-0.5 mb-2 text-xs text-slate-400">{t.library.recordingsNote}</p>
         <ul>
           {recordings.map(recording => (
-            <RecordingRow key={recording.key} recording={recording} removing={removing.has(recording.key)}
+            <RecordingRow key={recording.key} recording={recording} warsh={anyWarsh ? inWarsh(recording) : undefined} removing={removing.has(recording.key)}
               onOpen={onOpen} onRemove={() => onRemove([recording])} onRemoveClip={onRemoveClip ? setRemovingClip : undefined}
               select={selected ? { selected: selected.has(recording.key), onToggle: () => toggle(recording.key) } : undefined} />
           ))}

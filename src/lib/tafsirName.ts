@@ -1,3 +1,5 @@
+import { publishedOn } from './riwayah';
+
 /** The tafsir the captions can show (`tafsirTexts.ts`), as the clip's description credits it. Its own module, so the studio can name it without the server fetch. */
 export const TAFSIR_NAME = 'Al-Tafsir al-Muyassar (King Fahd Complex)';
 
@@ -21,15 +23,32 @@ export function sharedTafsirKeys(texts: Record<string, string>, verseKey: string
 }
 
 /**
+ * The fetched tafsir of a caption's ayah, and the ayahs an edit to it is for.
+ * The texts are kept by Hafs ayah, so a caption of another riwayah is looked up
+ * by those, and its group is the ayahs on the timeline that show the same text.
+ */
+export function fetchedTafsir(
+  verses: { verseKey: string; riwayah?: string; hafs?: { key: string; also?: string[] } }[],
+  texts: Record<string, string>,
+  verse: { verseKey: string; riwayah?: string; hafs?: { key: string; also?: string[] } }
+): { fetched: string | undefined; keys: string[] } {
+  const fetched = publishedOn(verse, texts);
+  if (!verse.riwayah) return { fetched, keys: sharedTafsirKeys(texts, verse.verseKey) };
+  const same = fetched === undefined ? [] : verses.filter(other => publishedOn(other, texts) === fetched).map(other => other.verseKey);
+  return { fetched, keys: [...new Set([verse.verseKey, ...same])] };
+}
+
+/**
  * The tafsir a caption of `verseKey` shows: the hand edit any caption of that
  * ayah carries (`VerseData.displayTafsir`), else the fetched text. Read across
  * the timeline rather than off one caption, so a caption added to the ayah
  * after the edit shows it too.
  */
 export function shownTafsir(
-  verses: { verseKey: string; displayTafsir?: string }[],
+  verses: { verseKey: string; displayTafsir?: string; hafs?: { key: string; also?: string[] } }[],
   texts: Record<string, string>,
   verseKey: string
 ): string | undefined {
-  return verses.find(verse => verse.verseKey === verseKey && verse.displayTafsir !== undefined)?.displayTafsir ?? texts[verseKey];
+  return verses.find(verse => verse.verseKey === verseKey && verse.displayTafsir !== undefined)?.displayTafsir
+    ?? publishedOn(verses.find(verse => verse.verseKey === verseKey) ?? { verseKey }, texts);
 }

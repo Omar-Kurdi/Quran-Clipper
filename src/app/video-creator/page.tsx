@@ -107,6 +107,7 @@ import {
   SURAHS_LIST,
   RECITERS,
   listedReciters,
+  FONT_WARSH,
   SAMPLE_PROJECTS,
   BACKGROUND_VIDEOS,
   VerseData,
@@ -115,6 +116,8 @@ import {
 } from '@/lib/quranData';
 import { offeredReciters, reciterReady } from '@/lib/reciterAvailability';
 import { canDrawAsMushaf, withGlyphs, withIndopak } from '@/lib/mushafFonts';
+import { RiwayahChip, RiwayahSwitch } from '@/components/RiwayahChip';
+import { surahAyahs, fontFor, hafsOnly, isWarsh, publishedKeys, publishedTranslations } from '@/lib/riwayah';
 import { needsContentSync } from '@/lib/contentSyncAge';
 import { applyContentSync } from '@/lib/contentSyncCore';
 import type { CorpusVerse } from '@/lib/quranCorpus';
@@ -424,7 +427,7 @@ export default function VideoCreatorPage() {
     // What is already known applies at once. Both functions hand the array
     // back by identity when they change nothing, so this cannot loop.
     const known = [...corpusCache.current.values()];
-    if (known.length) setVerses(current => withIndopak(withGlyphs(fillFromCorpus(current, known), known), known));
+    if (known.length) setVerses(current => hafsOnly(current, verses => withIndopak(withGlyphs(fillFromCorpus(verses, known), known), known)));
 
     const asking = verses.filter(
       verse => needs(verse) && !corpusCache.current.has(verse.verseKey) && !corpusRequested.current.has(verse.verseKey)
@@ -450,7 +453,7 @@ export default function VideoCreatorPage() {
       .then(data => {
         const fetched: VerseData[] = data?.verses || [];
         fetched.forEach(verse => corpusCache.current.set(verse.verseKey, verse));
-        if (fetched.length) setVerses(current => withIndopak(withGlyphs(fillFromCorpus(current, fetched), fetched), fetched));
+        if (fetched.length) setVerses(current => hafsOnly(current, verses => withIndopak(withGlyphs(fillFromCorpus(verses, fetched), fetched), fetched)));
       })
       .catch(() => {});
   }, [verses, setVerses]);
@@ -603,6 +606,7 @@ export default function VideoCreatorPage() {
     ...MOTION_DEFAULTS,
     surahBadgeText: '',
     surahBadgeSubtitleText: '',
+    showRiwayah: null,
     bgType: 'video',
     bgUrl: 'https://videos.pexels.com/video-files/18953366/18953366-hd_1080_1920_30fps.mp4',
     bgUrls: [],
@@ -869,7 +873,7 @@ export default function VideoCreatorPage() {
   const selectedReciterMeta = RECITERS.find(r => r.id === selectedReciter) || RECITERS[0];
 
   const commitAyahRangeInput = (field: 'start' | 'end') => {
-    const maxAyah = currentSurahObj.numberOfAyahs;
+    const maxAyah = surahAyahs(currentSurahObj, selectedReciterMeta.riwayah === 'warsh');
     if (field === 'start') {
       const parsed = parseInt(ayahStartInput, 10);
       const nextStart = Number.isFinite(parsed) ? Math.min(maxAyah, Math.max(1, parsed)) : ayahStart;
@@ -886,11 +890,12 @@ export default function VideoCreatorPage() {
   };
 
   /** A bookmarked passage chosen: its surah and ayahs together, so nothing resets the range after. */
-  const pickPassage = (passage: PassageBookmark) => {
+  const pickPassage = (passage: PassageBookmark, warsh = selectedReciterMeta.riwayah === 'warsh') => {
     const surah = SURAHS_LIST.find(s => s.number === passage.surah);
     if (!surah) return;
-    const start = Math.min(passage.start, surah.numberOfAyahs);
-    const end = Math.min(Math.max(passage.end, start), surah.numberOfAyahs);
+    const last = surahAyahs(surah, warsh);
+    const start = Math.min(passage.start, last);
+    const end = Math.min(Math.max(passage.end, start), last);
     setSelectedSurah(surah.number);
     setAyahStart(start);
     setAyahEnd(end);
@@ -941,6 +946,9 @@ export default function VideoCreatorPage() {
         ? retime(fitVersesToAudio(data.verses || [], customAudioDuration || audioDuration), NO_EDIT, audioEditRef.current)
         : data.verses || [];
       setVerses(loaded);
+      // Warsh letters need a face that draws them, and the matcher below knows only Hafs text.
+      const warsh = loaded.some((verse: VerseData) => verse.riwayah === 'warsh');
+      if (warsh) setCanvasConfig(prev => ({ ...prev, fontArabic: FONT_WARSH }));
       if (!customAudioUrl) recentReciters.set(usedLast(recentReciters.get(), selectedReciter));
       setIsSampleProject(false);
       setSelectedIndex(0);
@@ -959,7 +967,8 @@ export default function VideoCreatorPage() {
       // what arrived and point at where it went.
       setLoadResult({
         ok: true,
-        count: loaded.length,
+        // Ayahs, not captions: a Warsh ayah comes as more than one, and the basmalah before it is none.
+        count: new Set(loaded.filter((verse: VerseData) => !isOpening(verse)).map((verse: VerseData) => verse.verseKey)).size,
         timingSource: data.timingSource === 'measured' ? 'measured' : 'estimated',
         seeked: willSeek,
         againstUpload: !!customAudioUrl
@@ -970,7 +979,7 @@ export default function VideoCreatorPage() {
       // long the ayah, so this is what turns a loaded passage into a timeline
       // worth editing. Against an upload it is the upload that should be
       // aligned, not the reciter's recording.
-      if (!customAudioUrl && data.audioUrl && loaded.length) {
+      if (!warsh && !customAudioUrl && data.audioUrl && loaded.length) {
         const totalSeconds = Math.max(...loaded.map((v: VerseData) => v.endTime));
         await alignLoadedReciter(loaded, data.audioUrl, totalSeconds, data.timingSource === 'measured');
       }
@@ -2079,8 +2088,8 @@ export default function VideoCreatorPage() {
 
     // A recording can cross a surah boundary, and the API is per chapter.
     const passages = new Map<number, { start: number; end: number }>();
-    for (const verse of verses) {
-      const [surah, ayah] = verse.verseKey.split(':').map(Number);
+    for (const key of verses.flatMap(publishedKeys)) {
+      const [surah, ayah] = key.split(':').map(Number);
       if (!surah || !ayah) continue;
       const found = passages.get(surah);
       if (!found) passages.set(surah, { start: ayah, end: ayah });
@@ -2137,17 +2146,21 @@ export default function VideoCreatorPage() {
         }
       }
       if (!Object.keys(arrived).length) return;
-      setVerses(prev =>
-        prev.map(verse => {
-          const extra = arrived[verse.verseKey];
+      setVerses(prev => {
+        let changed = false;
+        const next = prev.map(verse => {
+          const extra = publishedTranslations(verse, arrived);
           if (!extra) return verse;
+          changed = true;
           // The default arrives only for a caption whose own `translation` was
           // overwritten by a hand edit (`missingTranslationIds`): put the
           // published text back there too, so the project saves it.
           const published = extra[DEFAULT_TRANSLATION_ID];
           return { ...verse, ...(published ? { translation: published } : {}), translations: { ...verse.translations, ...extra } };
-        })
-      );
+        });
+        // The same list when nothing was put in it, or this would ask again without end.
+        return changed ? next : prev;
+      });
     })();
   }, [canvasConfig.translationIds, verses, setVerses]);
 
@@ -3200,6 +3213,7 @@ export default function VideoCreatorPage() {
       ayahEnd: clipPassage.end,
       // An upload's reciter is the artist its own tag names, where it names one: blank rather than a guess.
       reciterName: customAudioFile ? uploadTags?.artist?.trim() || '' : selectedReciterMeta?.name || '', reciterCredit: customAudioFile ? undefined : selectedReciterMeta?.credit,
+      riwayah: isWarsh(verses) ? 'warsh' as const : undefined,
       wordByWord: !!canvasConfig.translationFollowsWords,
       // Credited only when the card draws it.
       tafsirName: canvasConfig.showTafsir && verses.some(verse => shownTafsir(verses, tafsir.texts, verse.verseKey)) ? TAFSIR_NAME : undefined,
@@ -3580,6 +3594,7 @@ export default function VideoCreatorPage() {
       highlightColor: asHighlightColour(proj.highlightColor),
       surahBadgeText: proj.surahBadgeText || '',
       surahBadgeSubtitleText: proj.surahBadgeSubtitleText || '',
+      showRiwayah: proj.showRiwayah ?? null,
       bgType: proj.bgType || 'video',
       bgUrl: proj.bgUrl || 'https://videos.pexels.com/video-files/18953366/18953366-hd_1080_1920_30fps.mp4',
       bgUrls: Array.isArray(proj.bgUrls) ? proj.bgUrls : [],
@@ -3913,6 +3928,28 @@ export default function VideoCreatorPage() {
 
   /** Whether a passage is loaded or matched, as opposed to the sample the studio opens on. */
   const hasClip = canSaveProject;
+  /** Whether a Warsh reciter is on this studio at all: without one, riwayah is never mentioned. */
+  const warshReciters = offeredReciters(RECITERS.filter(reciter => reciter.riwayah), studio.readySurahs);
+  const choosingWarsh = selectedReciterMeta.riwayah === 'warsh';
+  const clipIsWarsh = isWarsh(verses);
+  const inWarsh = hasClip && !sourceEditing ? clipIsWarsh : choosingWarsh;
+  const namesRiwayahHere = warshReciters.length > 0 || clipIsWarsh;
+  // The accent of everything on the page, so it is never in doubt which one is being worked in.
+  useEffect(() => {
+    if (inWarsh) document.documentElement.dataset.riwayah = 'warsh';
+    return () => { delete document.documentElement.dataset.riwayah; };
+  }, [inWarsh]);
+  /** To the other riwayah: its first reciter who has this surah, or else a surah the first one has. */
+  const chooseRiwayah = (warsh: boolean) => {
+    if (warsh === choosingWarsh) return;
+    const offered = offeredReciters(listedReciters(), studio.readySurahs).filter(reciter => (reciter.riwayah === 'warsh') === warsh);
+    const next = offered.find(reciter => reciterReady(reciter, selectedSurah, studio.readySurahs)) ?? offered[0];
+    if (!next) return;
+    // The same ayahs where this surah is there, kept inside its count, which is not the same in both.
+    pickPassage(reciterReady(next, selectedSurah, studio.readySurahs)
+      ? { surah: selectedSurah, start: ayahStart, end: ayahEnd } : { surah: studio.readySurahs![next.id][0], start: 1, end: 7 }, warsh);
+    setSelectedReciter(next.id);
+  };
   /** A restored project waiting for its recording needs the drop zone, whatever was chosen. */
   const shownSourceMode = awaitingAudio ? 'recording' : sourceMode;
 
@@ -4164,6 +4201,7 @@ export default function VideoCreatorPage() {
               <span className="text-xs text-slate-400 truncate">
                 {customAudioFile ? customAudioName : selectedReciterMeta?.name}
               </span>
+              {hasClip && namesRiwayahHere && <RiwayahChip warsh={clipIsWarsh} />}
             </div>
             {canSaveProject && <div className="flex items-center gap-1.5 text-xs text-slate-400 min-w-0">
               {saveStatus?.kind === 'pending' ? (
@@ -4357,7 +4395,8 @@ export default function VideoCreatorPage() {
                       <div>
                         <h3 className="text-base font-semibold text-slate-100">
                           {locale === 'ar' ? currentSurahObj.nameArabic : surahNameEnglish}{' '}
-                          <span className="font-mono text-sm text-gold" dir="ltr">{selectedSurah}:{ayahStart}&ndash;{ayahEnd}</span>
+                          <span className="font-mono text-sm text-gold" dir="ltr">{selectedSurah}:{ayahStart}&ndash;{ayahEnd}</span>{' '}
+                          {namesRiwayahHere && <span className="md:hidden align-middle"><RiwayahChip warsh={clipIsWarsh} /></span>}
                         </h3>
                         <p className="text-[13px] text-slate-400">
                           {customAudioFile ? `${t.source.yourRecording} · ${customAudioName}` : selectedReciterMeta?.name}
@@ -4416,7 +4455,7 @@ export default function VideoCreatorPage() {
                         *ayah* -- one caption however long the ayah. Reading the
                         reciter's own recording gives the phrase-level
                         boundaries an uploaded file gets. */}
-                    {loadResult.ok && !loadResult.againstUpload && (
+                    {loadResult.ok && !loadResult.againstUpload && !clipIsWarsh && (
                       <div className="mt-2 grid gap-2 grid-cols-1">
                         <button
                           onClick={handleAutoMatchReciter}
@@ -4533,6 +4572,11 @@ export default function VideoCreatorPage() {
                       </button>
                     )}
 
+                    {warshReciters.length > 0 && <RiwayahSwitch warsh={choosingWarsh} onChange={chooseRiwayah} />}
+                    {choosingWarsh && (
+                      <p role="note" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-100">{t.source.warshNote}</p>
+                    )}
+
                     {/* The two ways in, one at a time: each person sees only
                         their own path, with its main action above the fold. */}
                     <fieldset className="min-w-0">
@@ -4571,7 +4615,7 @@ export default function VideoCreatorPage() {
                       setSelectedSurah(num);
                       const s = SURAHS_LIST.find(item => item.number === num);
                       if (s) {
-                        const defaultEnd = Math.min(7, s.numberOfAyahs);
+                        const defaultEnd = Math.min(7, surahAyahs(s, choosingWarsh));
                         setAyahStart(1);
                         setAyahEnd(defaultEnd);
                         setAyahStartInput('1');
@@ -4581,8 +4625,8 @@ export default function VideoCreatorPage() {
                     className="w-full h-11 bg-slate-950 border border-slate-700 rounded-lg px-3 text-slate-100 text-sm"
                   >
                     {SURAHS_LIST.map((s) => (
-                      <option key={s.number} value={s.number}>
-                        {t.source.surahOption(s.number, s.nameEnglish, s.nameArabic, s.numberOfAyahs)}
+                      <option key={s.number} value={s.number} disabled={choosingWarsh && !warshReciters.some(reciter => reciterReady(reciter, s.number, studio.readySurahs))}>
+                        {t.source.surahOption(s.number, s.nameEnglish, s.nameArabic, surahAyahs(s, choosingWarsh))}
                       </option>
                     ))}
                   </select>
@@ -4639,7 +4683,7 @@ export default function VideoCreatorPage() {
                     {(() => {
                       // A project saved with a reciter since hidden still shows who it is.
                       // On a public studio, a chapter reciter with no surah cut there is not listed at all (`offeredReciters`).
-                      const offered = offeredReciters(listedReciters(), studio.readySurahs);
+                      const offered = offeredReciters(listedReciters(), studio.readySurahs).filter(r => r.riwayah === selectedReciterMeta.riwayah);
                       const groups = reciterGroups([
                         ...offered,
                         ...RECITERS.filter(r => r.id === selectedReciter && !offered.includes(r)),
@@ -4647,28 +4691,33 @@ export default function VideoCreatorPage() {
                       // An option's value appears once in a select, so a starred
                       // reciter is listed under its group and not again below.
                       const shortcut = new Set([...groups.favourites, ...groups.recent].map(r => r.id));
-                      // One not ready for this surah on this studio is shown, greyed, saying so -- not offered and then refused on Load.
-                      const options = (reciters: typeof groups.all) => reciters.map(r => {
-                        const ready = reciterReady(r, selectedSurah, studio.readySurahs);
-                        return (
-                          <option key={r.id} value={r.id} disabled={!ready && r.id !== selectedReciter}>
-                            {locale === 'ar' ? `${r.arabicName} — ${r.name}` : `${r.name} — ${r.arabicName}`}
-                            {ready ? '' : ` (${t.source.reciterNotReady})`}
-                          </option>
-                        );
-                      });
-                      if (!shortcut.size) return options(groups.all);
+                      const ready = (r: typeof groups.all[number]) => reciterReady(r, selectedSurah, studio.readySurahs);
+                      // One name each, in the page's language: the browser makes the list as wide as its longest
+                      // line, and with both names it ran past the edge of the window.
+                      const options = (reciters: typeof groups.all) => reciters.map(r => (
+                        <option key={r.id} value={r.id} disabled={!ready(r) && r.id !== selectedReciter}>
+                          {locale === 'ar' ? r.arabicName : r.name}
+                        </option>
+                      ));
+                      // Those not ready for this surah here are shown last, greyed, under a heading saying so -- not offered and then refused on Load.
+                      const missing = groups.all.filter(r => !ready(r));
+                      const notReady = missing.length > 0 && <optgroup label={t.source.reciterNotReady}>{options(missing)}</optgroup>;
+                      if (!shortcut.size) return <>{options(groups.all.filter(ready))}{notReady}</>;
                       return (
                         <>
-                          {groups.favourites.length > 0 && <optgroup label={t.source.favouriteReciters}>{options(groups.favourites)}</optgroup>}
-                          {groups.recent.length > 0 && <optgroup label={t.source.recentReciters}>{options(groups.recent)}</optgroup>}
-                          <optgroup label={t.source.allReciters}>{options(groups.all.filter(r => !shortcut.has(r.id)))}</optgroup>
+                          {groups.favourites.some(ready) && <optgroup label={t.source.favouriteReciters}>{options(groups.favourites.filter(ready))}</optgroup>}
+                          {groups.recent.some(ready) && <optgroup label={t.source.recentReciters}>{options(groups.recent.filter(ready))}</optgroup>}
+                          <optgroup label={t.source.allReciters}>{options(groups.all.filter(r => ready(r) && !shortcut.has(r.id)))}</optgroup>
+                          {notReady}
                         </>
                       );
                     })()}
                   </select>
                   <FavouriteStar reciterId={selectedReciter} />
                   </div>
+                  {!reciterReady(selectedReciterMeta, selectedSurah, studio.readySurahs) && (
+                    <p role="status" className="mt-1.5 text-xs text-amber-200">{t.source.reciterNotReady}</p>
+                  )}
                   {/* Whether this voice has published ayah timings decides
                       whether "Load ayahs & audio" produces a real timeline
                       or one you have to set by hand, so it stays beside the
@@ -4714,6 +4763,8 @@ export default function VideoCreatorPage() {
                           <div className="mt-3">{engineSettings}</div>
                         </details>
                       </>
+                    ) : choosingWarsh ? (
+                      <p role="note" className="text-[13px] leading-relaxed text-slate-300">{t.source.warshUpload}</p>
                     ) : (
                       <>
                         <div
@@ -4874,7 +4925,8 @@ export default function VideoCreatorPage() {
             {panelTab === 'style' && (
               <div id="panel-style" role="tabpanel" aria-labelledby={`panel-tab-${styleArea}`} data-tour="panel-style" className="flex-1 overflow-y-auto">
                 <StyleConfigPanel
-                  config={canvasConfig}
+                  config={{ ...canvasConfig, fontArabic: fontFor(verses, canvasConfig.fontArabic) }}
+                  riwayah={namesRiwayahHere ? (clipIsWarsh ? 'warsh' : 'hafs') : undefined}
                   onChangeConfig={setCanvasConfig}
                   clipDuration={audioDuration}
                   laneBlocks={bgSegments}
@@ -4920,6 +4972,9 @@ export default function VideoCreatorPage() {
             className="flex-1 min-h-0 w-full flex items-center justify-center relative [container-type:size]"
             style={{ '--preview-max-h': 'calc(100cqh - 2.75rem)' } as React.CSSProperties}
           >
+            {hasClip && namesRiwayahHere && (
+              <span className="md:hidden absolute top-1 start-0 z-10"><RiwayahChip warsh={clipIsWarsh} /></span>
+            )}
             {/* Click-to-play is scoped to the video itself, not the whole
                 preview area, so clicking the surrounding background doesn't
                 toggle playback. */}

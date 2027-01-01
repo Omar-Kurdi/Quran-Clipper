@@ -97,6 +97,8 @@ export interface BadgeInput {
   /** The user's own badge text, which replaces the generated title. */
   customTitle: string;
   subtitle: string;
+  /** The riwayah's name where it is shown, on every style: '' otherwise. */
+  riwayah: string;
   /** Which corner the watermark is in, so the corner tag takes another. */
   watermarkPosition: string;
   /** The face for text that is not Quran text. */
@@ -182,9 +184,13 @@ export const NEW_PROJECT_BADGE_OPACITY = 35;
 const plate = (input: BadgeInput) => `rgba(6, 9, 16, ${input.plateOpacity})`;
 const SUBTITLE_INK = 'rgba(237, 241, 247, 0.92)';
 
+/** The user's own line and the riwayah's, on the styles with one line for both. */
+const underTitle = (input: BadgeInput) => [input.subtitle, input.riwayah].filter(Boolean).join(' · ');
+
 /** Today's badge: a rounded plate with the title and an optional subtitle. */
 function paintPill(ctx: Ctx, input: BadgeInput, scale: number) {
-  const { width, y, accent, labelFamily, subtitle } = input;
+  const { width, y, accent, labelFamily } = input;
+  const subtitle = underTitle(input);
   const badgeWidth = width * 0.72;
   const badgeX = (width - badgeWidth) / 2;
   const title = input.customTitle || `سُورَةُ ${input.surah.nameArabic} • ${input.surah.nameEnglish} (${input.range})`;
@@ -232,7 +238,8 @@ function paintPill(ctx: Ctx, input: BadgeInput, scale: number) {
  * reads, rather than the name on one line and the numbers on another.
  */
 function paintCalligraphic(ctx: Ctx, input: BadgeInput, scale: number) {
-  const { width, y, accent, labelFamily, subtitle } = input;
+  const { width, y, accent, labelFamily } = input;
+  const subtitle = underTitle(input);
   // Capped by the height too, so a 16:9 frame gets a heading, not a banner.
   const plateWidth = Math.min(width, input.height) * 0.62;
   const plateX = (width - plateWidth) / 2;
@@ -294,12 +301,14 @@ function paintFrame(ctx: Ctx, input: BadgeInput, scale: number) {
   const lines = [
     { text: title, font: titleAt(titleSize), colour: accent },
     { text: subtitle || reference, font: `600 ${18 * scale}px 'Inter', sans-serif`, colour: SUBTITLE_INK },
+    // A line of its own, so the ayah numbers are not lost to it.
+    ...(input.riwayah ? [{ text: input.riwayah, font: `600 ${18 * scale}px 'Inter', sans-serif`, colour: SUBTITLE_INK }] : []),
   ];
   const gap = 8 * scale;
   const content = lines.reduce((sum, line) => {
     const m = ink(ctx, line.text, line.font);
     return sum + m.ascent + m.descent;
-  }, 0) + gap;
+  }, 0) + gap * (lines.length - 1);
   const frameHeight = content + 40 * scale;
 
   ctx.fillStyle = plate(input);
@@ -335,10 +344,16 @@ function paintCorner(ctx: Ctx, input: BadgeInput, heightScale: number) {
   const titleAt = (size: number) => `bold ${size}px '${labelFamily}', serif`;
   const size = fittedSize(ctx, title, titleAt, { start: 28 * scale, floor: 12 * scale, room: width * 0.55, step: scale });
   const font = titleAt(size);
-  const m = ink(ctx, title, font);
+  // The user's own subtitle has never been drawn here; the riwayah is.
+  const lines = [
+    { text: title, font, colour: accent },
+    ...(input.riwayah ? [{ text: input.riwayah, font: `600 ${18 * scale}px 'Inter', sans-serif`, colour: SUBTITLE_INK }] : []),
+  ];
+  const inks = lines.map(line => ink(ctx, line.text, line.font));
+  const gap = 8 * scale;
   const padX = 18 * scale;
-  const tagWidth = m.width + padX * 2;
-  const tagHeight = m.ascent + m.descent + 20 * scale;
+  const tagWidth = Math.max(...inks.map(m => m.width)) + padX * 2;
+  const tagHeight = inks.reduce((sum, m) => sum + m.ascent + m.descent, 0) + gap * (lines.length - 1) + 20 * scale;
   const onRight = input.watermarkPosition === 'top-left';
   const x = onRight ? (input.corner?.right ?? width - margin) - tagWidth : input.corner?.left ?? margin;
   const y = input.corner?.top ?? margin;
@@ -352,7 +367,7 @@ function paintCorner(ctx: Ctx, input: BadgeInput, heightScale: number) {
 
   ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
   ctx.shadowBlur = 4 * scale * input.pixelScale;
-  drawStack(ctx, [{ text: title, font, colour: accent }], { centreX: x + tagWidth / 2, top: y, boxHeight: tagHeight, gap: 0 });
+  drawStack(ctx, lines, { centreX: x + tagWidth / 2, top: y, boxHeight: tagHeight, gap });
 }
 
 const PAINTERS: Record<BadgeStyle, (ctx: Ctx, input: BadgeInput, scale: number) => void> = {

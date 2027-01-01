@@ -4,6 +4,7 @@ import { useRef, useEffect, useState, useImperativeHandle, forwardRef, useCallba
 import { useOffsetBox } from '@/hooks/useOffsetBox';
 import { VerseData, arabicFontFamily, usableArabicFont } from '@/lib/quranData';
 import { useStudioConfig } from '@/hooks/useStudioConfig';
+import { fontFor, isWarsh, riwayahLine } from '@/lib/riwayah';
 import {
   mushafCaption, mushafRows, pagesUsedBy, ensureQpcPages, wrapCaption, inFaceScript, drawableIn, FALLBACK_ARABIC_FAMILY, QPC_V2, SURAH_NAME_FAMILY, qpcPageFamily,
   type MushafRow
@@ -134,6 +135,8 @@ export interface VideoCanvasConfig {
   badgeOpacity?: number;
   surahBadgeText: string;
   surahBadgeSubtitleText: string;
+  /** The riwayah named under the surah; unset, it is for Warsh and not for Hafs (`namesRiwayah`). */
+  showRiwayah?: boolean | null;
   /** Where the text sits on the frame: see `FRAME_LAYOUTS`. Absent reads as the centred card. */
   layout?: string;
   /** How one ayah gives way to the next: see `CAPTION_TRANSITIONS`. Absent reads as the cut every older project has. */
@@ -550,7 +553,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
 }, ref) => {
   // The face this installation can actually draw -- see `usableArabicFont`.
   const { missingFonts } = useStudioConfig();
-  const arabicFontId = usableArabicFont(config.fontArabic, missingFonts);
+  const arabicFontId = usableArabicFont(fontFor(verses, config.fontArabic), missingFonts);
   const badgeStyle = usableBadgeStyle(config.badgeStyle, missingFonts);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayBox = useOffsetBox(canvasRef, !!overlay);
@@ -1126,6 +1129,7 @@ export const VideoCanvas = forwardRef<VideoCanvasRef, VideoCanvasProps>(({
           ),
           customTitle: config.surahBadgeText?.trim() || '',
           subtitle: config.surahBadgeSubtitleText?.trim() || '',
+          riwayah: riwayahLine(config.surahBadgeSubtitleText, config.showRiwayah, isWarsh(verses)),
           watermarkPosition: config.watermarkPosition,
           labelFamily: LABEL_FAMILY,
           pixelScale: px,

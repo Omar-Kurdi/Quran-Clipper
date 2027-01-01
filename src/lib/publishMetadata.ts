@@ -16,8 +16,10 @@
  * the text is included, the credit lines come with it and are not optional.
  */
 
+import { ayahTranslation } from './translations';
 import { WORD_BY_WORD_PROVIDER } from '@/lib/translations';
 import { VerseData } from './quranData';
+import { WARSH_NAME } from './riwayah';
 
 /** YouTube's limits, which are the ones this has to fit. */
 export const TITLE_MAX = 100;
@@ -33,6 +35,8 @@ export interface PublishInput extends RecordingCredit {
   ayahStart: number;
   ayahEnd: number;
   reciterName: string;
+  /** The riwayah recited, where it is not Hafs: named, since a listener who knows only Hafs may take it for a mistake. */
+  riwayah?: 'warsh';
   /**
    * Named translations actually drawn on the card, for the credit.
    *
@@ -185,7 +189,7 @@ export function buildPublishMetadata(input: PublishInput): PublishMetadata {
   // it is the one that reads as a title rather than as a word. Neither is a
   // substitute for the other, and a hashtag costs nothing.
   const surahTitleTag = hashtagFor(`Surah ${surah}`);
-  const hashtags = ['#Quran', '#QuranRecitation', surahTag, '#Islam', '#Shorts', surahTitleTag]
+  const hashtags = ['#Quran', '#QuranRecitation', surahTag, '#Islam', '#Shorts', surahTitleTag, input.riwayah ? '#Warsh' : '']
     .filter(Boolean)
     // A one-word surah name makes the two the same tag; repeating it would
     // read as a mistake.
@@ -238,7 +242,8 @@ export function buildPublishMetadata(input: PublishInput): PublishMetadata {
 
   const head = [
     `${surah} (${input.surahNameArabic}) · Ayah ${input.ayahEnd > input.ayahStart ? `${input.ayahStart}-${input.ayahEnd}` : input.ayahStart}`,
-    reciter ? `Reciter: ${[reciter, input.reciterCredit?.trim()].filter(Boolean).join(', ')}` : ''
+    reciter ? `Reciter: ${[reciter, input.reciterCredit?.trim()].filter(Boolean).join(', ')}` : '',
+    input.riwayah ? `Riwayah: ${WARSH_NAME.en} (${WARSH_NAME.ar})` : ''
   ].filter(Boolean).join('\n');
 
   const tail = `${credits.join('\n')}\n\n${hashtags.join(' ')}`;
@@ -253,7 +258,7 @@ export function buildPublishMetadata(input: PublishInput): PublishMetadata {
       if (seen.has(verse.verseKey)) continue;
       seen.add(verse.verseKey);
       const arabic = (verse.textUthmani || '').trim();
-      const translation = (verse.translation || '').trim();
+      const translation = ayahTranslation(verse).trim();
       if (!arabic && !translation) continue;
       blocks.push([verse.verseKey, arabic, translation].filter(Boolean).join('\n'));
     }

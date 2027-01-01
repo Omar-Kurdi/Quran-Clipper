@@ -165,7 +165,7 @@ function CaptionText({ verse }: { verse: VerseData }) {
   const drawn = glyphs ? mushafCaption(verse.words, QPC_V2) : null;
   return (
     <span
-      className="font-quran text-[13px] truncate w-full text-parchment/90"
+      className={`${verse.riwayah ? 'font-warsh' : 'font-quran'} text-[13px] truncate w-full text-parchment/90`}
       dir="rtl"
       style={drawn ? { fontFamily: drawn.family } : undefined}
     >

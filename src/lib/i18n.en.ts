@@ -139,6 +139,16 @@ export const en = {
 
   source: {
     modeLabel: 'What are you starting from?',
+    riwayah: 'Riwayah',
+    hafs: 'Hafs',
+    warsh: 'Warsh',
+    testing: 'Testing',
+    warshNote: 'Warsh is being tested. Check every word against a Warsh mushaf before you post.',
+    warshUpload: 'Your own recording cannot be matched in Warsh yet: matching knows only the Hafs text, and would put it over a Warsh recitation. Choose a built-in reciter.',
+    warshChecked: 'I checked the words in this clip',
+    warshCheckFirst: 'Tick that you checked the words first',
+    showRiwayah: 'Name the riwayah on the video',
+    showRiwayahHint: 'Under the surah’s name: رواية ورش عن نافع, or رواية حفص عن عاصم.',
     modeReciter: 'Built-in reciter',
     modeRecording: 'My recording',
     sampleHint: 'You’re looking at a sample, Al-Fatihah. Choose a passage to start your own clip.',
@@ -258,7 +268,7 @@ export const en = {
     favouriteReciters: 'Favourites',
     recentReciters: 'Used lately',
     allReciters: 'All reciters',
-    reciterNotReady: 'not available for this surah here',
+    reciterNotReady: 'Not available for this surah here',
     reciterTimed: 'timed',
     reciterTimedTitle: 'Ayah boundaries for this reciter come from the recording',
     reciterStyles: {

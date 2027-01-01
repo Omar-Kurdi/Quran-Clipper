@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises';
 import { NextRequest, NextResponse } from 'next/server';
 import { qfPassageFile, qfPassageOf, QfSurahUnavailable } from '@/lib/qfRecitations';
+import { warshPassageFile, warshPassageOf } from '@/lib/warshTest';
 import { findFfmpeg } from '@/lib/renderRunner';
 import { servedFile } from '@/lib/servedFile';
 
@@ -10,12 +11,12 @@ import { servedFile } from '@/lib/servedFile';
  * export carries.
  */
 export async function GET(req: NextRequest) {
-  const passage = qfPassageOf(req.nextUrl.pathname + req.nextUrl.search);
+  const passage = qfPassageOf(req.nextUrl.pathname + req.nextUrl.search) ?? warshPassageOf(req.nextUrl.searchParams);
   if (!passage) return NextResponse.json({ error: 'Not a reciter passage.' }, { status: 400 });
   const ffmpeg = findFfmpeg();
   if (!ffmpeg) return NextResponse.json({ error: 'ffmpeg is not installed on this server.' }, { status: 500 });
   try {
-    const file = await qfPassageFile(passage.reciterId, passage.surah, passage.start, passage.end, ffmpeg);
+    const file = await (passage.reciterId.startsWith('warsh-') ? warshPassageFile : qfPassageFile)(passage.reciterId, passage.surah, passage.start, passage.end, ffmpeg);
     if (!file) return NextResponse.json({ error: 'That passage is not in this recitation.' }, { status: 404 });
     const { size, ino } = await stat(file);
     // The file is touched each time it is served, so its times change; a passage made again is a new file.

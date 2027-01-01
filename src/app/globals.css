@@ -139,6 +139,31 @@
   color-scheme: light;
 }
 
+/* Working in Warsh, the accent is green on every palette (`useRiwayahColour`). */
+:root[data-riwayah="warsh"] {
+  --p-accent: #4fc59a;
+  --p-accent-bright: #7fe0bb;
+}
+:root[data-palette="parchment"][data-riwayah="warsh"] {
+  --p-accent: #1f6f50;
+  --p-accent-bright: #185a41;
+}
+.riwayah-chip {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #1a1204;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.riwayah-chip.is-warsh {
+  background: #4fc59a;
+  color: #04150e;
+}
+
 /* ---------------------------------------------------------------------------
    Tailwind ramp, mapped onto whichever palette is live.
 
@@ -289,6 +314,11 @@
   src: url('/fonts/unicode/IndopakNastaleeq.woff2') format('woff2');
   font-display: swap;
 }
+@font-face {
+  font-family: 'KFGQPC Warsh';
+  src: url('/fonts/unicode/kfgqpc_warsh_v30.ttf') format('truetype');
+  font-display: swap;
+}
 /* The surah heading face: one calligraphic glyph per surah, reached by writing
    `surah009` -- see `surahNameText`. Drawn by the calligraphic badge style
    (`surahBadge.ts`). A face nothing names is never fetched, so this costs
@@ -352,6 +382,9 @@
   }
   .font-indopak-nastaleeq {
     font-family: 'AlQuran IndoPak by QuranWBW', 'Amiri', serif;
+  }
+  .font-warsh {
+    font-family: 'KFGQPC Warsh', 'Amiri', serif;
   }
   /* The face every installation has -- see FONT_ARABIC_BUILTIN. Amiri, not
      the mushaf faces, is the one a server without public/fonts/ can draw. */

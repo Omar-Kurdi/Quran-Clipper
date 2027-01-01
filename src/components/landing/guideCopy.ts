@@ -31,6 +31,7 @@ export const GUIDE_FRAME = {
     recitersIntro:
       'These recitations are built into the studio. Most come from the Quran Foundation; the credits page names the rest. Choose a reciter and a passage and the captions arrive already timed, starting and ending on the ayahs you picked.',
     partial: (count: number) => `${count} ${count === 1 ? 'surah' : 'surahs'} so far`,
+    warsh: 'Warsh, in testing',
     styles: {} as Record<string, string>,
     recitersOwn: 'Your reciter is not here? Upload a recitation you have permission to use, and the studio finds the ayahs and times them for you.',
     recitersOwnLink: 'How to caption your own recitation',
@@ -46,6 +47,7 @@ export const GUIDE_FRAME = {
     recitersIntro:
       'هذه التلاوات مدمجة في الاستوديو. معظمها من Quran Foundation، وصفحة «الشكر والمصادر» تذكر الباقي. اختر قارئًا ومقطعًا فتأتي الآيات مضبوطة التوقيت، تبدأ وتنتهي عند الآيات التي اخترتها.',
     partial: (count: number) => `المتاح من سوره حتى الآن: ${count}`,
+    warsh: 'رواية ورش، قيد التجربة',
     styles: { Murattal: 'مرتّل', Mujawwad: 'مجوّد', Muallim: 'معلّم' } as Record<string, string>,
     recitersOwn: 'لم تجد قارئك؟ ارفع تلاوة لديك إذن باستعمالها، فيعرف الاستوديو آياتها ويضبط توقيتها.',
     recitersOwnLink: 'كيف تضع الآيات على تلاوتك',

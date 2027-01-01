@@ -1,5 +1,6 @@
 'use client';
 
+import { fontsFor, namesRiwayah } from '@/lib/riwayah';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { 
   VideoCanvasConfig 
@@ -22,6 +23,7 @@ import {
 import { 
   BACKGROUND_VIDEOS, 
   FONTS_ARABIC, 
+  FONT_WARSH,
   usableArabicFont,
   FONT_ARABIC_BUILTIN
 } from '@/lib/quranData';
@@ -56,6 +58,8 @@ import { BADGE_STYLES, SURAH_NAME_FONT_ID, usableBadgeStyle, DEFAULT_BADGE_OPACI
 interface StyleConfigPanelProps {
   config: VideoCanvasConfig;
   onChangeConfig: (newConfig: VideoCanvasConfig) => void;
+  /** The clip's riwayah, where this studio has more than one: offers naming it on the video. */
+  riwayah?: 'hafs' | 'warsh';
   /** Length of the clip, so a background added here lands somewhere real on the lane. */
   clipDuration?: number;
   /**
@@ -88,6 +92,7 @@ const TEXT_GROUPS = ['font', 'size', 'ayah', 'motion', 'colours'] as const;
 export const StyleConfigPanel: React.FC<StyleConfigPanelProps> = ({
   config,
   onChangeConfig,
+  riwayah,
   clipDuration = 0,
   laneBlocks = [],
   selectedBackground = null,
@@ -866,7 +871,7 @@ export const StyleConfigPanel: React.FC<StyleConfigPanelProps> = ({
           <div className="flex flex-col">
           <CompactRow label={t.style.arabicFontLabel} value={fontName(usableArabicFont(config.fontArabic, missingFonts))} {...row('font')}>
             <div className="grid grid-cols-2 gap-2">
-              {FONTS_ARABIC.map((f) => (
+              {fontsFor(config.fontArabic === FONT_WARSH).map((f) => (
                 <button
                   key={f.id}
                   onClick={() => updateConfig('fontArabic', f.id)}
@@ -1224,6 +1229,10 @@ export const StyleConfigPanel: React.FC<StyleConfigPanelProps> = ({
               />
               <p className="text-xs text-slate-400">{t.style.badgeSubtitleHelp}</p>
             </CompactRow>
+            {riwayah && (
+              <SwitchRow label={t.source.showRiwayah} hint={t.source.showRiwayahHint}
+                checked={namesRiwayah(config.showRiwayah, riwayah === 'warsh')} onChange={on => updateConfig('showRiwayah', on)} />
+            )}
           </div>
 
           <div className="flex flex-col">

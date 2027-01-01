@@ -52,6 +52,13 @@ describe('publish metadata', () => {
     expect(new Set(extras).size).toBe(extras.length);
   });
 
+  it('names Warsh in the description and its hashtags, and says nothing for Hafs', () => {
+    const meta = buildPublishMetadata({ ...base, riwayah: 'warsh' });
+    expect(meta.description).toContain('Riwayah: Warsh ʿan Nāfiʿ (رواية ورش عن نافع)');
+    expect(meta.hashtags).toContain('#Warsh');
+    expect(buildPublishMetadata(base).description).not.toContain('Riwayah');
+  });
+
   it('names who published the recordings beside the reciter, where that is asked for', () => {
     const meta = buildPublishMetadata({ ...base, reciterName: 'Alaa Aqel', reciterCredit: 'Rawafed Media' });
     expect(meta.description).toContain('Reciter: Alaa Aqel, Rawafed Media\n');
