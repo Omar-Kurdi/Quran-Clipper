@@ -23,7 +23,7 @@ export function RecitersPage({ reciters }: { reciters: PublicReciter[] }) {
         <p>{frame.recitersIntro}</p>
         <ul className="reciter-list">
           {reciters.map(reciter => (
-            <li key={reciter.name}>
+            <li key={`${reciter.name}|${reciter.riwayah ?? ''}`}>
               <strong>{locale === 'ar' ? reciter.arabicName : reciter.name}</strong>
               <span lang={locale === 'ar' ? 'en' : 'ar'} dir="auto">{locale === 'ar' ? reciter.name : reciter.arabicName}</span>
               <small>

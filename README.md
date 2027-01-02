@@ -19,6 +19,7 @@ welcome at **hello@furqanlabs.com**.
 
 - **Your own recording, timed word by word:** the ayahs it contains are found and every word placed on the audio.
 - **Built-in reciters recorded ayah by ayah,** so a passage starts and ends exactly where you chose.
+- **Two riwayat: Hafs, and Warsh in testing.** Each has its own text, typeface, ayah numbers and reciters. See [Warsh](#warsh-in-testing).
 - **Mushaf typography:** the Madani mushaf's page glyphs, IndoPak, Digital Khatt.
 - **Translations** from 126 editions in any language quran.com publishes, up to three under each caption.
 - **Captions that follow the recitation:** gentle fades or slides between captions, and words revealed or highlighted as they are recited.
@@ -55,6 +56,7 @@ those are structural properties of the method, not tuning. See [docs/ALIGNMENT.m
 - [Environment variables](#environment-variables)
 - [Audio matching](#audio-matching)
 - [Translations](#translations)
+- [Warsh, in testing](#warsh-in-testing)
 - [Using the studio](#using-the-studio)
 - [Export](#export)
 - [API reference](#api-reference)
@@ -72,11 +74,11 @@ those are structural properties of the method, not tuning. See [docs/ALIGNMENT.m
   translation under the Arabic — chosen from 126 editions in any language quran.com
   publishes, up to three on the card at once. Which one is the default depends on which
   upstream is configured; see [Translations](#translations).
-- **Hafs ʿan ʿĀsim only.** Every text, font and timing in the studio is that one riwayah --
-  the reading the Madani mushaf is printed in and the one nearly every published recitation
-  uses. Warsh, Qalun, Duri, Susi and Shuʿbah differ in the letters themselves, not merely in
-  pronunciation, so they are not a setting: they would need their own text, their own fonts
-  and their own aligner vocabulary. See [FutureIdeas.md](FutureIdeas.md).
+- **Hafs ʿan ʿĀsim, and Warsh ʿan Nāfiʿ in testing.** Hafs is the reading the Madani mushaf is
+  printed in and the one most published recitations use, and everything here works in it. Warsh is
+  offered with its own built-in reciters, and is **still being tested**: see
+  [Warsh, in testing](#warsh-in-testing). The other riwayat differ in the letters themselves, not
+  merely in pronunciation, so each would need its own text and font. None of them is offered.
 - **Most built-in reciters are the Quran Foundation's recordings of each ayah on its own** -- every
   recitation it publishes one file per ayah (`src/lib/qfReciters.json`). A passage plays as its ayah files laid end to end
   (`/api/audio/ayahs`), so each ayah starts exactly where its file starts: nothing is measured or
@@ -569,6 +571,7 @@ an optional capability, and the app degrades cleanly without it.
 | `STUDIO_TOKEN` | serving this beyond localhost | — | Shared secret in front of the whole studio. Unset means no authentication at all. See below. |
 | `SITE_URL` | hosting a public studio of your own | `https://quran.furqanlabs.com` | The address the front page, the guides and the sitemap give search engines and link previews. |
 | `STUDIO_MODE` | — | `personal` | `public` for a studio anyone can use -- see [A public studio](#a-public-studio). Passed by `./start.sh` from `.studio-mode`, which `./install.sh` writes. |
+| `WARSH_SAMPLES` | — | `~/.local/share/quran-clipper/warsh-samples` | Where the [Warsh](#warsh-in-testing) recordings and captions are kept. |
 | `MATCH_QUEUE_LIMIT` | — | `20` | How many matches may wait at once before the next is told to try later. |
 | `MATCH_QUEUE_PER_VISITOR` | — | `2` | On a public studio, how many of those one visitor (one address) may hold, waiting or running. |
 | `RENDER_CHROME` | [background renders](#rendering-in-the-background) | found | The browser that renders. Otherwise Chrome/Chromium on the `PATH`, then Playwright's Chromium. |
@@ -852,6 +855,56 @@ each recitation not synced in the last day, fetch again any surah whose files or
 Foundation changed, and remove anything it no longer publishes (`node scripts/qf-reciters.mjs sync`
 does the same by hand). With the client id and secret, a surah's first download is listed from
 the same Content Sync snapshot, or from the open API when the snapshot cannot be reached. Syncing needs the client id and secret.
+
+---
+
+## Warsh, in testing
+
+The studio has two riwayat. **Hafs ʿan ʿĀsim** is the one everything here was built for. **Warsh ʿan
+Nāfiʿ** is new and still being tested, so check every word against a Warsh mushaf before you post.
+
+Choose **Hafs** or **Warsh** at the top of Source. The studio is amber in Hafs and green in Warsh, and
+always writes the name beside the colour.
+
+**What is different in Warsh**
+- **Its own text and font**, both the King Fahd Glorious Quran Printing Complex's (v3.0), used as
+  published and unchanged.
+- **Its own ayah numbers.** Warsh counts 6,214 ayahs, not 6,236: "King of the Day of Judgement" is
+  1:3 in Warsh and 1:4 in Hafs. Translations and tafsir are published by the Hafs numbers, and are
+  brought to the Warsh ayah they belong to.
+- **Its name on the video.** رواية ورش عن نافع is written under the surah's name unless you turn it
+  off, and in the description and hashtags for posting.
+- **A tick box before exporting**, to say you checked the words, until the testing ends.
+
+**What it cannot do yet**
+- **Your own recordings cannot be matched.** The matcher knows only the Hafs text and would put it
+  over a Warsh recitation. The studio says so rather than trying.
+- **Some surahs only**, a few from each of nine reciters:
+
+  | Reciter | Arabic | Surahs |
+  |---|---|---|
+  | Hisham Al Haraz | هشام الهراز | 1, 14, 25, 36, 40, 67, 70, 78 |
+  | Al Uyoun Al Kushi | العيون الكوشي | 1, 18, 36, 67, 78 |
+  | Yassin Al Jazairi | ياسين الجزائري | 1, 18, 36, 67, 78 |
+  | Mahmoud Khalil Al-Husary | محمود خليل الحصري | 1, 36, 67, 78 |
+  | Abdul Basit Abdul Samad | عبد الباسط عبد الصمد | 1, 36, 67, 78 |
+  | Ibrahim Al-Dosari | إبراهيم الدوسري | 1, 36, 67, 78 |
+  | Abdul Karim Al Daghoush | عبد الكريم الدغوش | 1, 16, 84 |
+  | Ahmed Diban | أحمد ديبان | 1, 18 |
+  | Rasheed Ifrad | رشيد إفراد | 1 |
+
+- **A translation follows the Hafs reading.** Where Warsh has another word, the published
+  translation may not say so.
+
+**On a studio of your own**, Warsh appears only once its files are there; until then the studio is
+Hafs alone and does not mention Warsh. Nothing here downloads them: the recordings and their prepared
+captions go in `~/.local/share/quran-clipper/warsh-samples/studio/` (`WARSH_SAMPLES` moves
+`warsh-samples`), and the Complex's font, from its
+[developer platform](https://qurancomplex.gov.sa/quran-developer-platform), is
+`public/fonts/unicode/kfgqpc_warsh_v30.ttf`. With a [database](#database-optional), run
+`npm run db:push` once after updating.
+
+How the riwayat differ, and what adding another would take, is in [docs/RIWAYAT.md](docs/RIWAYAT.md).
 
 ---
 
@@ -1291,7 +1344,7 @@ Next.js reads the environment at boot, so a running server will not pick up a ne
   set, not whether it connects, so a leftover `postgres://USER:PASSWORD@HOST:PORT/DATABASE`
   bypasses the in-memory fallback and every save returns HTTP 500.
 - **Re-run `npm run db:push` after editing `src/db/schema.ts`** — and after pulling a version
-  that adds columns. Layouts and badge styles added `layout` and `badge_style` to `projects`; on a
+  that adds columns (Warsh added `show_riwayah`). Layouts and badge styles added `layout` and `badge_style` to `projects`; on a
   database created before them, both listing and saving projects fail with a 500
   (`column "badge_style" does not exist`) until `npm run db:push` has run once.
 - **Exported videos are not stored in the database.** Only metadata is; the video itself is a
@@ -1390,6 +1443,8 @@ npx next dev --webpack
 
 ## Limitations
 
+- **Warsh is in testing**, and your own recording can be matched in Hafs only. See
+  [Warsh, in testing](#warsh-in-testing).
 - **Always review an AI-generated timeline before publishing.** Forced alignment cannot report
   that it was handed the wrong text; decode agreement is a strong guard, not a guarantee.
 - If NeMo fails to load, the sidecar says so with the reason, and the studio shows it before
@@ -1452,7 +1507,9 @@ Quran text, translation, word data and published word timings from the
 Quran.com API serves everything). Mushaf fonts, morphology and mutashabihat from Tarteel's
 [Quranic Universal Library](https://qul.tarteel.ai), which you download yourself. Reciter audio,
 one file per ayah with word timings, from the Quran Foundation (verses.quran.com and
-[QuranicAudio](https://quranicaudio.com/)).
+[QuranicAudio](https://quranicaudio.com/)). The Warsh text and font are the
+[King Fahd Glorious Quran Printing Complex](https://qurancomplex.gov.sa/quran-developer-platform)'s,
+unchanged, and the Warsh recitations come from [mp3quran.net](https://mp3quran.net).
 Background footage from [Pexels](https://www.pexels.com/).
 
 **Models.** None ships with this repository: the sidecar downloads each one from the Hugging

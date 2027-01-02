@@ -122,18 +122,23 @@ function ClipBackground() {
  * studio fetches it, and anything but a loaded face -- a clone that has not
  * imported QUL's fonts -- leaves the text face in place rather than boxes.
  */
-function usePageFont(page: number): boolean {
+export function usePageFont(page: number): boolean {
+  return useFace(qpcPageFamily(page), qpcPageUrl(page));
+}
+
+/** Whether the face kept at `url` has arrived, under the name `family`. */
+export function useFace(family: string, url: string): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (typeof FontFace === 'undefined') return;
     let live = true;
-    const face = new FontFace(qpcPageFamily(page), `url(${qpcPageUrl(page)}) format('woff2')`);
+    const face = new FontFace(family, `url(${url})`);
     face.load().then(loaded => {
       document.fonts.add(loaded);
       if (live) setReady(true);
     }).catch(() => {});
     return () => { live = false; };
-  }, [page]);
+  }, [family, url]);
   return ready;
 }
 

@@ -6,7 +6,7 @@ export const PAGE_WORDS = {
     home: {
       title: 'Quran Video Maker for Reels, TikTok and Shorts | Quran-Clipper',
       description:
-        'Make Quran videos for TikTok, Reels and Shorts in your browser. Pick a reciter or upload your own recitation, and the ayahs and their translation appear in time with the voice. Free for non-commercial use, no account.',
+        'Make Quran videos for TikTok, Reels and Shorts in your browser. Pick a reciter or upload your own recitation, and the ayahs and their translation appear in time with the voice. Hafs, and Warsh in testing. Free for non-commercial use, no account.',
     },
     studio: {
       title: 'Quran video studio | Quran-Clipper',
@@ -14,7 +14,7 @@ export const PAGE_WORDS = {
     },
     reciters: {
       title: 'Quran reciters you can make a video with | Quran-Clipper',
-      description: 'The reciters built into Quran-Clipper, with their styles. Choose one and a passage, and the captions arrive already timed to the recitation.',
+      description: 'The reciters built into Quran-Clipper, in Hafs and, in testing, Warsh. Choose one and a passage, and the captions arrive already timed to the recitation.',
     },
     guides: {
       title: 'Guides to making Quran videos | Quran-Clipper',
@@ -34,7 +34,7 @@ export const PAGE_WORDS = {
     home: {
       title: 'صانع فيديوهات قرآن لريلز وتيك توك وشورتس | Quran-Clipper',
       description:
-        'اصنع فيديوهات قرآن لتيك توك وريلز وشورتس في متصفحك: اختر قارئًا أو ارفع تلاوتك، فتظهر الآيات وترجمتها مع صوت القارئ. مجاني للاستعمال غير التجاري، بلا حساب.',
+        'اصنع فيديوهات قرآن لتيك توك وريلز وشورتس في متصفحك: اختر قارئًا أو ارفع تلاوتك، فتظهر الآيات وترجمتها مع صوت القارئ. برواية حفص، وورش قيد التجربة. مجاني للاستعمال غير التجاري، بلا حساب.',
     },
     studio: {
       title: 'استوديو فيديوهات القرآن | Quran-Clipper',
@@ -42,7 +42,7 @@ export const PAGE_WORDS = {
     },
     reciters: {
       title: 'القرّاء المتاحون لصنع فيديو قرآن | Quran-Clipper',
-      description: 'القرّاء المدمجون في Quran-Clipper وأساليب تلاوتهم. اختر قارئًا ومقطعًا، فتأتي الآيات مضبوطة التوقيت على التلاوة.',
+      description: 'القرّاء المدمجون في Quran-Clipper برواية حفص، وبرواية ورش قيد التجربة. اختر قارئًا ومقطعًا، فتأتي الآيات مضبوطة التوقيت على التلاوة.',
     },
     guides: {
       title: 'أدلة صنع فيديوهات القرآن | Quran-Clipper',

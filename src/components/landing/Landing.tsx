@@ -8,6 +8,7 @@ import { GUIDES, GUIDE_FRAME } from './guideCopy';
 import { HeroDemo } from './HeroDemo';
 import { LanguageChoice } from './LanguageChoice';
 import { LANDING_COPY, type LandingCopy } from './landingCopy';
+import { Riwayat } from './Riwayat';
 import { SiteFooter, SiteHeader } from './SiteChrome';
 import { StepVideo } from './StepVideo';
 import { StudioLink } from './StudioLink';
@@ -35,6 +36,7 @@ export function Landing({ askLanguage = false, reciters }: { askLanguage?: boole
           <HeroDemo copy={copy.hero} />
         </section>
 
+        <Riwayat copy={copy} reciters={reciters} />
         <Steps copy={copy} locale={locale} />
 
         <Reciters copy={copy} reciters={reciters} />
@@ -89,9 +91,10 @@ function Reciters({ copy, reciters }: { copy: LandingCopy; reciters: PublicRecit
       <p className="lp-lede">{copy.reciters.body}</p>
       <ul>
         {reciters.map(r => (
-          <li key={r.name}>
+          <li key={`${r.name}|${r.riwayah ?? ''}`}>
             <span className="ar" lang="ar" dir="rtl">{r.arabicName}</span>
             <span className="en" lang="en" dir="ltr">{r.name}</span>
+            {r.riwayah && <span className="riwayah-chip is-warsh">{copy.riwayat.warsh.name} · {copy.riwayat.warsh.status}</span>}
           </li>
         ))}
         <li className="own"><span className="en">{copy.reciters.own}</span></li>

@@ -5,6 +5,9 @@
 A small FastAPI service that answers *when* each word of a recitation was spoken. The main
 app talks to it over HTTP; it knows nothing about the app's data model.
 
+**It knows Hafs ʿan ʿĀsim only.** The studio also has Warsh, in testing, with captions prepared ahead
+of time; a recording in Warsh sent here would be given the Hafs words.
+
 It has two endpoints, the second following on from the first.
 
 **`POST /align` — forced alignment.** You supply the audio *and* the

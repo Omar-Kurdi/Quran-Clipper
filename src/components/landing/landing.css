@@ -406,6 +406,61 @@
 }
 .lp-window video { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; }
 
+/* -- Riwayat ------------------------------------------------------------------ */
+
+.lp-riwayat { margin-top: clamp(80px, 11vw, 140px); }
+.riwayat {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 40px;
+  border: 1px solid var(--p-edge);
+  border-radius: 16px;
+  background: var(--p-surface);
+  overflow: hidden;
+}
+.riwayat article {
+  --riwayah: #f59e0b;
+  padding: clamp(20px, 3vw, 36px);
+  border-top: 3px solid var(--riwayah);
+  text-align: center;
+}
+.riwayat article.is-warsh { --riwayah: #4fc59a; }
+:root[data-palette="parchment"] .riwayat article { --riwayah: #a15c00; }
+:root[data-palette="parchment"] .riwayat article.is-warsh { --riwayah: #1f6f50; }
+.riwayat article + article { border-inline-start: 1px solid var(--p-edge); }
+.riwayat h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.riwayat .riwayah-chip { font-size: 0.85rem; }
+.riwayah-ayah {
+  min-height: 2em;
+  margin: 18px 0 10px;
+  font-size: clamp(2rem, 4.4vw, 3.4rem);
+  line-height: 2;
+  color: var(--p-text);
+}
+.riwayah-ayah mark { background: none; color: var(--riwayah); }
+.riwayah-said { margin: 0 0 16px; font-weight: 500; color: var(--p-text); }
+.riwayah-said span { margin-inline-start: 8px; font-weight: 400; color: var(--p-muted); }
+.riwayah-offer {
+  max-width: 44ch;
+  margin: 0 auto;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--p-muted) 45%, var(--p-text));
+}
+@media (max-width: 680px) {
+  .riwayat { grid-template-columns: minmax(0, 1fr); }
+  .riwayat article + article { border-inline-start: 0; }
+}
+
 /* -- Reciters --------------------------------------------------------------- */
 
 .lp-reciters { margin-top: clamp(80px, 10vw, 120px); }
@@ -426,6 +481,7 @@
 }
 .lp-reciters .ar { font-family: 'Amiri', serif; font-size: 1.55rem; line-height: 1.5; color: var(--p-text); }
 .lp-reciters .en { font-family: 'IBM Plex Sans', sans-serif; font-size: 0.86rem; color: var(--p-muted); }
+.lp-reciters .riwayah-chip { align-self: flex-start; margin-top: 4px; }
 .lp-reciters .own { justify-content: center; }
 .lp-reciters .own .en { font-family: var(--font-sans); font-size: 1rem; color: var(--p-accent-bright); }
 

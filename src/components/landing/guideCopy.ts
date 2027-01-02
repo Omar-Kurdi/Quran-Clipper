@@ -29,7 +29,7 @@ export const GUIDE_FRAME = {
     languagesIntro: 'Several of these have more than one translation. The list in the studio shows each translator by name.',
     reciters: 'Reciters',
     recitersIntro:
-      'These recitations are built into the studio. Most come from the Quran Foundation; the credits page names the rest. Choose a reciter and a passage and the captions arrive already timed, starting and ending on the ayahs you picked.',
+      'These recitations are built into the studio. Most come from the Quran Foundation; the credits page names the rest. Choose a reciter and a passage and the captions arrive already timed, starting and ending on the ayahs you picked. Those marked Warsh are still in testing, with some surahs from each reciter.',
     partial: (count: number) => `${count} ${count === 1 ? 'surah' : 'surahs'} so far`,
     warsh: 'Warsh, in testing',
     styles: {} as Record<string, string>,
@@ -45,7 +45,7 @@ export const GUIDE_FRAME = {
     languagesIntro: 'لعدد من هذه اللغات أكثر من ترجمة، وتجد أسماء المترجمين في قائمة الاستوديو.',
     reciters: 'القرّاء',
     recitersIntro:
-      'هذه التلاوات مدمجة في الاستوديو. معظمها من Quran Foundation، وصفحة «الشكر والمصادر» تذكر الباقي. اختر قارئًا ومقطعًا فتأتي الآيات مضبوطة التوقيت، تبدأ وتنتهي عند الآيات التي اخترتها.',
+      'هذه التلاوات مدمجة في الاستوديو. معظمها من Quran Foundation، وصفحة «الشكر والمصادر» تذكر الباقي. اختر قارئًا ومقطعًا فتأتي الآيات مضبوطة التوقيت، تبدأ وتنتهي عند الآيات التي اخترتها. وما كُتب عليه «رواية ورش» ما زال قيد التجربة، ولكل قارئ منه بعض السور.',
     partial: (count: number) => `المتاح من سوره حتى الآن: ${count}`,
     warsh: 'رواية ورش، قيد التجربة',
     styles: { Murattal: 'مرتّل', Mujawwad: 'مجوّد', Muallim: 'معلّم' } as Record<string, string>,
@@ -118,7 +118,7 @@ export const GUIDES: Record<Locale, Record<GuideSlug, Guide>> = {
         },
       ],
       questions: [
-        { q: 'Which riwayah does it follow?', a: 'Hafs from Asim only. A recitation in Warsh or Qalun would be shown with the wrong text, so please do not use it for those.' },
+        { q: 'Which riwayah does it follow?', a: 'Your own recording is matched to Hafs from Asim only. One in Warsh or Qalun would be shown with the wrong text, so please do not upload those. Warsh is available with its own built-in reciters, and is still in testing.' },
         { q: 'Can I use another reciter’s recording?', a: 'Only one you have permission to use.' },
         { q: 'What happens to my recording?', a: 'It is sent to be timed and not stored. Your project stays in your browser. The privacy policy has the details.' },
       ],
@@ -222,7 +222,7 @@ export const GUIDES: Record<Locale, Record<GuideSlug, Guide>> = {
         },
       ],
       questions: [
-        { q: 'أي رواية يتبع؟', a: 'رواية حفص عن عاصم وحدها. وتلاوة ورش أو قالون ستظهر بنص غير نصها، فلا تستعمله لها.' },
+        { q: 'أي رواية يتبع؟', a: 'يُطابَق تسجيلك مع رواية حفص عن عاصم وحدها، وتسجيل برواية ورش أو قالون سيظهر بنص غير نصه، فلا ترفعه. أما ورش فمتاحة بقرّائها المدمجين، وما زالت قيد التجربة.' },
         { q: 'هل أستعمل تسجيل قارئ آخر؟', a: 'فقط إن كان لديك إذن باستعماله.' },
         { q: 'ماذا يحدث لتسجيلي؟', a: 'يُرسل لضبط توقيته ولا يُخزَّن، ويبقى مشروعك في متصفحك. والتفاصيل في سياسة الخصوصية.' },
       ],

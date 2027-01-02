@@ -35,7 +35,7 @@ export async function open(context: BrowserContext, path: string): Promise<{ pag
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('console', message => { if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`); });
   await page.goto(path);
   return { page, errors };
 }
