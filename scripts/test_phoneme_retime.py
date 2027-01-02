@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "asr-service"))
 
@@ -201,6 +202,22 @@ print("\nlab -- the stages the dev-only lab hands to a phoneme model")
 check("reading and timing by name", ok=phoneme.lab_stages("reading=v31;timing=old") == {"phoneme_reading": "v31", "phoneme_timing": "old"})
 check("the phrase read-out asked for by name", ok=phoneme.lab_stages("reading=fastconformer") == {"phoneme_reading": "fastconformer"})
 check("anything else ignored", ok=phoneme.lab_stages("reading=whisper;starts=old;x") == {} and phoneme.lab_stages("") == {})
+
+print("\nsize -- a recording too long to place in one pass")
+
+
+def placeable(frames: int, symbols: int) -> bool:
+    """Whether `phoneme_table.placeable` lets so many frames and symbols through."""
+    try:
+        phoneme_table.placeable(SimpleNamespace(shape=(1, frames, 73)), symbols)
+    except ValueError:
+        return False
+    return True
+
+
+# Measured on torchaudio: these two are placed, and the third and fourth end the process.
+check("under what forced_align can hold", ok=placeable(95000, 11200) and placeable(60000, 17700))
+check("over it, refused rather than run", ok=not placeable(95000, 11450) and not placeable(60000, 18100))
 
 print(f"\n{'FAILED: ' + ', '.join(FAILED) if FAILED else 'all checks passed'}")
 sys.exit(1 if FAILED else 0)

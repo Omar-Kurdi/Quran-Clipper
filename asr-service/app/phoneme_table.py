@@ -15,10 +15,14 @@ import itertools
 import re
 import unicodedata
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from . import corpus
+
+if TYPE_CHECKING:
+    import torch
 
 _DIACRITICS = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۭـ]")
 
@@ -158,3 +162,19 @@ def units_for(words: list[tuple[str, int]], table: dict) -> list[Unit] | None:
             units.append(Unit([position], table[verse_key]["aya_phonemes_list"][chunk], place == 0))
         previous = (verse_key, word_index, chunk)
     return units
+
+
+#: The most cells torchaudio's `forced_align` can hold: it counts them in 32 bits, and one more ends the whole process.
+MAX_ALIGN_CELLS = 2**31 - 1
+
+
+def placeable(emission: "torch.Tensor", symbols: int) -> "torch.Tensor":
+    """``emission``, or a ValueError where placing ``symbols`` symbols on it is more than `forced_align` can hold.
+
+    A cell for each frame and each symbol or blank between two. An hour and four
+    minutes of Al-Kahf, recited twice over, passed it, and the service went down
+    with every request in it. Refused, the words keep the aligner's own times.
+    """
+    if emission.shape[1] * (2 * symbols + 1) > MAX_ALIGN_CELLS:
+        raise ValueError(f"{emission.shape[1]} frames against {symbols} symbols is too long to place in one pass")
+    return emission

@@ -1214,6 +1214,7 @@ with `npm test`.
 npm run dev          # start the dev server
 npm run typecheck    # tsc --noEmit
 npm run lint         # eslint
+npm run test:browser # the studio used in a real browser (needs a build; the matching test needs the aligner)
 npm test             # vitest, over src/**/*.test.ts
 npm run build        # production build
 npm run db:push      # apply src/db/schema.ts to DATABASE_URL

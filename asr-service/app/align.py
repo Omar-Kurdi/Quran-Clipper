@@ -3943,17 +3943,17 @@ def _script_heard(
 ) -> tuple[list[int], list[bool]]:
     """The script as the phoneme reading ``name`` has it, or the decoder where that cannot read the passage.
 
-    Without the repeats nobody recited, which a cut falling inside a word can
-    write: see `said_twice`. ``placed`` gives a script's words their times.
+    With the words it passed by put back (`passed_by`), and without the repeats
+    nobody recited (`said_twice`). ``placed`` gives a script's words their times.
     """
-    from . import phoneme, phoneme_reading, said_twice  # a model, loaded only when asked for
+    from . import passed_by, phoneme, phoneme_reading, said_twice  # a model, loaded only when asked for
 
     script, repeated = phoneme_reading.read_script(name, pcm, ref_words, by_decode) or by_decode()
 
     def listen() -> said_twice.Listener:
         return said_twice.Listener(pcm, ref_words, _skeletons(ref_words), phoneme.load(phoneme_reading.BEST_READER), _letters_heard)
 
-    return said_twice.drop_unsaid(script, repeated, placed, listen)
+    return said_twice.drop_unsaid(*passed_by.put_back(script, repeated, placed, listen), placed, listen)
 
 
 def _letters_heard(clip: np.ndarray) -> str:
