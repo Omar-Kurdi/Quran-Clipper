@@ -255,3 +255,8 @@ class Listener:
 
     def _sounds(self, words: list[int]) -> list[int]:
         return phoneme_reading._symbols(self.model, words, self.ref_words)
+
+    def misfits(self, scripts: list[list[int]], start: float, end: float) -> list[float]:
+        """How many sounds that stretch of the recording is off by from each of ``scripts``, read once."""
+        heard = self._heard(self._clip(start, end))
+        return [phoneme_reading.misfit(heard, self._sounds(words)) for words in scripts]

@@ -1068,6 +1068,7 @@ docs/ALIGNMENT.md            لماذا بُنيت المحاذاة هكذا، �
 npm run dev          # تشغيل خادم التطوير
 npm run typecheck    # tsc --noEmit
 npm run lint         # eslint
+npm run test:browser # استعمال الاستوديو في متصفّح حقيقي (يلزمه بناء جاهز؛ واختبار المطابقة يلزمه المحاذي)
 npm test             # vitest، على src/**/*.test.ts
 npm run build        # بناء الإنتاج
 npm run db:push      # تطبيق src/db/schema.ts على DATABASE_URL

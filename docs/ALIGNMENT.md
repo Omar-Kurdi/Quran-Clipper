@@ -494,6 +494,29 @@ puts each step back to the audio.
 Set against the ground truth, which says which repeats are real: all 90 real ones stay, and 21 of the
 22 false ones go. A first version, tuned only on surahs with no ground truth, took out six real ones.
 
+### Words the reading passed by are listened for again
+
+A quiet point beside a few words in the middle of a phrase leaves a window too short to be placed by
+what it says, and the Quran often has nearly the same words elsewhere. 18:51's `وَمَا كُنتُ` was
+credited to 18:43's `وَمَا كَانَ`, and 16:111's `كُلُّ نَفْسٍ` to 16:89's `فِى كُلِّ`: the earlier ayah went
+on screen for a second, and the real words had no caption. `said_twice` cannot tell, since the two
+sayings are minutes apart.
+
+What gives it away is the hole. A reciter who goes back carries on from where he was; here the reading
+goes back and then carries on from *past* words it never had. So `passed_by` puts each hole to the
+phoneme model: the stretch is read once, with three words either side, and the script as it stands is
+compared with the missing words said in place of the going back, after it, or with no going back at
+all (40:41's `وَتَدْعُونَنِىٓ إِلَى ٱلنَّارِ` was jumped over on the way to 40:42's `تَدْعُونَنِى`).
+
+- **The hole is the only thing that starts it.** With none, nothing is read and the script is
+  returned untouched, so a real repeat is never looked at.
+- **The words go back only where they fit better.** One sound is enough, because the alternative is
+  that the reciter skipped words; but a reciter who did leave them out fits the script as it is.
+- **It compares sounds, not letters.** On nine holes in Warsh recordings the phoneme model chose
+  the missing words every time, and the letters were wrong on one.
+
+`scripts/test_passed_by.py` checks which readings are offered and which is taken.
+
 ### Trimming must not change the answer
 
 The same passage has to segment the same way whether it is read out of a 96-second excerpt or the
@@ -866,6 +889,11 @@ frame per token, and at 12.75 frames/sec against roughly 8.75 tokens/sec of ordi
 there is only about 1.45x of headroom. Hadr fast enough to exceed it already fails with
 "Too much text for this audio", which says what happened.
 
+Re-timing the words with the phoneme model is a second pass of the same kind, with finer frames and
+more symbols, and torchaudio counts its cells in 32 bits: past 2³¹ of them the whole service went
+down, with no message. An hour-long Al-Kahf recited twice over did it. Such a recording now skips
+that step (`phoneme_table.placeable`) and keeps the first pass's word times.
+
 ---
 
 ## Reproducing the measurements
@@ -883,6 +911,10 @@ asr-service/.venv/bin/python scripts/test_alignment_rules.py
 
 # which words the phrase search may claim -- likewise no audio and no model
 asr-service/.venv/bin/python scripts/test_phrase_search.py
+
+# which words passed by are put back, and which repeats are taken out -- likewise
+asr-service/.venv/bin/python scripts/test_passed_by.py
+asr-service/.venv/bin/python scripts/test_said_twice.py
 
 # segmentation faults reported against real recitations (needs the clips)
 asr-service/.venv/bin/python scripts/test_reported_cases.py

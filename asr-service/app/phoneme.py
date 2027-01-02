@@ -42,7 +42,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .audio import SAMPLE_RATE
-from .phoneme_table import Unit, tokenize, units_for  # noqa: F401 -- also how `phoneme_reading` reaches them
+from .phoneme_table import placeable, tokenize, Unit, units_for  # noqa: F401 -- also how `phoneme_reading` reaches them
 
 if TYPE_CHECKING:  # the types only; `retime` is handed what `align` made
     import torch
@@ -425,7 +425,7 @@ def _unit_spans(emission, units: list[Unit], model: Loaded) -> list[tuple[float,
         ids = tokenize(unit.phonemes, model.tokens)
         targets += ids
         owner += [u] * len(ids)
-    path, _ = AF.forced_align(emission, torch.tensor([targets], dtype=torch.int32), blank=model.blank)
+    path, _ = AF.forced_align(placeable(emission, len(targets)), torch.tensor([targets], dtype=torch.int32), blank=model.blank)
     frames: dict[int, list[int]] = {}  # unit -> the frames its symbols were emitted on
     position, previous = -1, model.blank
     for frame, token in enumerate(path[0].tolist()):
